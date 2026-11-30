@@ -1,6 +1,6 @@
 # Ink News
 
-An RSS / Atom news reader for the **Xteink X4 / X4 Pro** e-ink reader with the stock **XTOS
+An RSS / Atom news reader for the **Xteink X4 Pro** e-ink reader with the stock **XTOS
 "Licorice"** firmware (Ink App platform). Built for a 480×800 black-and-white screen: cards
 you page through with the side buttons or a swipe, pictures dithered for e-ink, and a lock screen
 with a clock, the weather and news snippets.

@@ -54,6 +54,12 @@ are the sample data of the tests; the comic is [xkcd](https://xkcd.com) by Randa
   card picture and a full-size greyscale copy; all zooming and screen turns work from that copy
   without a network. (*Settings → Storage → Download for offline*: off, card pictures, or both.)
 - **Portrait or landscape**, switched from the bottom bar.
+- **Works without a touchscreen** (X4 Classic): detected automatically, or chosen in
+  *Settings → Controls*. Four buttons do everything: **Left / Right** move (the selected card, the
+  cursor, the pages), **OK** opens or chooses, **Back** opens the menu with all other actions. The
+  bottom bar shows which button does what. Comics open fitted to the width, on a screen turned to
+  suit the strip. *Settings → Controls → Button test* shows what each button sends; please include
+  it in bug reports from readers we have not tested on.
 - **Refreshing**: an interval on battery and another on a charger, set times of day (e.g. 3:00 and
   21:15), and retries when a refresh was missed because there was no network.
 - **Lock screen**: a clock (several styles), the date, the weather (Open-Meteo, any city) and a news

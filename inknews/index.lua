@@ -468,7 +468,7 @@ local function src_by_id(sid) for _, s in ipairs(cfg.sources) do if s.id == sid 
 local function default_cfg()
   local c = { sources = {}, refresh = 60, lock_cats = { news = true, comics = false, weather = true, custom = false },
     lock_every = 15, cache_n = 20, pin_n = 50, images = true, screen = 'portrait', order = 'mix', font = 'system',
-    offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {},
+    offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {}, controls = 'auto',
     clock = { style = 'segments', size = 'L', date_size = 'large', date_bold = false },
     weather = { on = false, unit = 'C' } }
   for _, k in ipairs(DEFAULT_SOURCES) do
@@ -723,10 +723,20 @@ end
 local queue, busy = {}, false
 local pump
 
--- range: optional "bytes=a-b" (only the start of a file: a picture's size from its header)
-local function net_get(url, cb, range)
-  queue[#queue + 1] = { url = url, cb = cb, range = range }
+-- range: optional "bytes=a-b" (only the start of a file); front: ahead of the queue (what is on
+-- screen goes before the pictures saved for offline). Without front, a request made while a
+-- screen is drawn (PIC.front) goes ahead too.
+local function net_get(url, cb, range, front, tag)
+  local j = { url = url, cb = cb, range = range, tag = tag }
+  if front or (front == nil and PIC.front) then table.insert(queue, 1, j) else queue[#queue + 1] = j end
   pump()
+end
+
+-- a queued download (tagged with its file name) that is now wanted on screen goes first
+function PIC.bump(tag)
+  for k = 2, #queue do
+    if queue[k].tag == tag then table.insert(queue, 1, table.remove(queue, k)); return end
+  end
 end
 
 pump = function()
@@ -1009,6 +1019,7 @@ end
 function PIC.fetch_jpeg(src, w, h, q, name, done)
   local host = tostring(src):match('^https?://([^/]+)')
   local routes = (host and PIC.ws_refused[host]) and { 'wsic', 'ic' } or { 'ws', 'wsic', 'ic' }
+  local front = PIC.front == true      -- asked for the screen: its retries stay ahead too
   local function try(ri, scale, tries)
     local rw, rh = math.max(16, math.floor(w * scale)), math.max(16, math.floor(h * scale))
     net_get(PIC.rs_url(routes[ri], src, rw, rh, q, false), function(res)
@@ -1020,7 +1031,7 @@ function PIC.fetch_jpeg(src, w, h, q, name, done)
       if cut and tries < 3 then try(ri, scale * 0.7, tries + 1); return end
       if routes[ri] == 'ws' and host and type(res) == 'table' and tonumber(res.status) == 400 then PIC.ws_refused[host] = true end
       if ri < #routes then try(ri + 1, scale, tries) else done(false) end
-    end)
+    end, nil, front, name)
   end
   try(1, 1, 1)
 end
@@ -1050,10 +1061,12 @@ end
 local function want_img(it)
   if not has_pic(it) then return end
   local name = 'i-' .. it.id .. '.jpg'
+  if imgstate[it.id] == 'loading' and PIC.front then PIC.bump(name) end   -- now on screen
   if imgstate[it.id] then return end
   local okx, ex = pcall(function() return ctx.storage:exists(name) end)
   if okx and ex then imgstate[it.id] = 'ok'; return end
   imgstate[it.id] = 'loading'
+  local front = PIC.front
   local function fetch(src)
     PIC.fetch_jpeg(src, IMG_W, PIC.req_h, 60, name, function(ok)
       imgstate[it.id] = ok and 'ok' or 'fail'
@@ -1067,8 +1080,12 @@ local function want_img(it)
     if not u then it.noim = true; imgstate[it.id] = 'fail'; PIC.save_item(it); return end
     it.im = u
     PIC.save_item(it)
+    local was = PIC.front
+    PIC.front = front                    -- keep the page's priority for the picture itself
     fetch(u)
-  end)
+    if front and cfg.offline == 'all' then PIC.want_zoom(it) end
+    PIC.front = was
+  end, nil, nil, name)
 end
 local function get_img(it)
   if decoded[it.id] then return decoded[it.id] end
@@ -1122,8 +1139,9 @@ function PIC.zspec() return 'm' end
 
 function PIC.want_zoom(it)
   local key = it.id .. '-m'
-  if PIC.zstate[key] then return end           -- a failed one is tried again by PIC.prefetch only
   local name = 'i-' .. key .. '.jpg'
+  if PIC.zstate[key] == 'loading' and PIC.front then PIC.bump(name) end   -- now on screen
+  if PIC.zstate[key] then return end           -- a failed one is tried again by PIC.prefetch only
   local okx, ex = pcall(function() return ctx.storage:exists(name) end)
   if okx and ex then PIC.zstate[key] = 'ok'; return end
   if not (it.im and it.im ~= '') then return end      -- the picture's address comes with want_img
@@ -1226,7 +1244,13 @@ local hits = {}
 
 local function hit(x, y, w, h, fn) hits[#hits + 1] = { x, y, w, h, fn } end
 
-local function open_modal(title, rows) modal = { title = title, rows = rows, page = 1 }; refresh() end
+local function open_modal(title, rows)
+  modal = { title = title, rows = rows, page = 1 }
+  -- the buttons' cursor starts on the current choice (the ticked row) when it is on the first page
+  PIC.mcur = 1
+  for k = 1, math.min(#rows, 9) do if rows[k].checked then PIC.mcur = k; break end end
+  refresh()
+end
 local function close_modal() modal = nil; refresh() end
 
 local function pick(title, options, current, fn)
@@ -1390,10 +1414,16 @@ end
 
 local open_article
 
+-- the card selected with the buttons: a second, thick frame inside its border
+function PIC.sel_frame(g, it, y, h)
+  if PIC.btn and PIC.selid == it.id then g:rect(CX + 3, y + 3, CW - 6, h - 6, { radius = 8, line_width = 4 }) end
+end
+
 local function draw_short(g, it, y, h)
   local c = card_wrap(it)
   local unread = not flags.read[it.id]
   g:rect(CX, y, CW, h, { radius = 10, line_width = unread and 2 or 1 })
+  PIC.sel_frame(g, it, y, h)
   hit(CX, y, CW, h, function() open_article(it) end)
   local ty = y + PAD
   for _, l in ipairs(c.title) do g:text(CX + PAD, ty, l, { font = FM, bold = unread }); ty = ty + 24 end
@@ -1439,6 +1469,7 @@ local function draw_big(g, it, y, h)
   local c = card_wrap(it)
   local unread = not flags.read[it.id]
   g:rect(CX, y, CW, h, { radius = 10, line_width = unread and 2 or 1 })
+  PIC.sel_frame(g, it, y, h)
   hit(CX, y, CW, h, function() open_article(it) end)
   local ty = y + PAD
   for _, l in ipairs(c.title) do g:text(CX + PAD, ty, l, { font = FM, bold = unread }); ty = ty + 24 end
@@ -1511,7 +1542,36 @@ end
 ------------------------------------------------------------------ screens
 
 local function draw_main(g)
-  header(g, 'Ink News', status_line(), nil, 216)
+  header(g, 'Ink News', status_line(), nil, PIC.btn and 90 or 216)
+  local page = pages[st.page]
+  if PIC.btn then
+    -- buttons: a card is selected (OK opens it); the page number replaces the touch buttons
+    PIC.sel = math.max(1, math.min(PIC.sel or 1, page and #page or 1))
+    PIC.selid = page and page[PIC.sel] and page[PIC.sel].id
+    g:text(W - 16, 23, (#pages == 0 and 0 or st.page) .. '/' .. #pages, { font = FM, bold = true, align = 'right' })
+  else
+    PIC.draw_main_top(g)
+  end
+  PIC.draw_main_cards(g, page)
+  if PIC.btn then
+    PIC.btn_bar(g, { { 'left', 'Previous', function() PIC.sel_move(-1) end },
+      { 'right', 'Next', function() PIC.sel_move(1) end },
+      { 'ok', 'Open', function() if PIC.selid and by_id[PIC.selid] then open_article(by_id[PIC.selid]) end end },
+      { 'back', 'Menu', function() PIC.menu_main() end } })
+    return
+  end
+  -- second slot: turn the screen (favourites-only lives in Filter)
+  pager_bar(g, { page = st.page, count = #pages, rotate = true, pin = st.flt.pin,
+    go = function(d) st.page = math.max(1, math.min(#pages, st.page + d)); refresh() end,
+    jump = function(n) st.page = n; refresh() end,
+    on_fav = function()
+      if PIC.can_rotate() then PIC.toggle_screen() else toast('This firmware cannot turn the screen') end
+    end,
+    on_pin = function() st.flt.pin = not st.flt.pin; st.page = 1; paginate(); refresh() end })
+end
+
+-- the touch buttons of the list's header: menu, reload, Filter
+function PIC.draw_main_top(g)
   burger(g, W - 46, 26)
   hit(W - 64, 0, 64, TOP_H, function() menu_open = not menu_open; refresh() end)
   -- reload, left of the menu
@@ -1522,13 +1582,15 @@ local function draw_main(g)
   g:text(W - 162, 23, 'Filter', { font = FM, align = 'center', bold = fa })
   g:rect(W - 204, 17, 84, 40, { radius = 8, line_width = fa and 3 or 1 })
   hit(W - 208, 0, 94, TOP_H, function() mode = 'filter'; refresh() end)
+end
 
-  local page = pages[st.page]
+-- the cards of a page (or what to do when there are none)
+function PIC.draw_main_cards(g, page)
   if not page then
     local msg
     if refreshing then msg = 'Fetching feeds\226\128\166'
-    elseif #cfg.sources == 0 then msg = 'No sources yet. Open the menu (top right) \226\134\146 Settings \226\134\146 Sources to add feeds.'
-    elseif #items == 0 then msg = 'Nothing loaded yet. Open the menu (top right) and tap Refresh now.'
+    elseif #cfg.sources == 0 then msg = 'No sources yet. Open the menu' .. (PIC.btn and ' (Back button)' or ' (top right)') .. ' \226\134\146 Settings \226\134\146 Sources to add feeds.'
+    elseif #items == 0 then msg = 'Nothing loaded yet. Open the menu' .. (PIC.btn and ' (Back button)' or ' (top right)') .. ' and choose Refresh now.'
     else msg = 'No news matches this filter.' end
     local y = H * 3 // 8
     for _, l in ipairs(wrap(msg, FM, W - 80)) do g:text(W // 2, y, l, { font = FM, align = 'center' }); y = y + 30 end
@@ -1553,15 +1615,6 @@ local function draw_main(g)
       y = y + h + GAP
     end
   end
-
-  -- second slot: turn the screen (favourites-only lives in Filter)
-  pager_bar(g, { page = st.page, count = #pages, rotate = true, pin = st.flt.pin,
-    go = function(d) st.page = math.max(1, math.min(#pages, st.page + d)); refresh() end,
-    jump = function(n) st.page = n; refresh() end,
-    on_fav = function()
-      if PIC.can_rotate() then PIC.toggle_screen() else toast('This firmware cannot turn the screen') end
-    end,
-    on_pin = function() st.flt.pin = not st.flt.pin; st.page = 1; paginate(); refresh() end })
 end
 
 -- article: lines laid out once, then cut into pages
@@ -1575,7 +1628,7 @@ local function layout_article(it)
   if has_pic(it) then
     -- a portrait picture may grow until only PIC.art_text is left on the first page; a comic has
     -- no text, so it takes the whole page
-    lines[#lines + 1] = { kind = 'zoom', h = PIC.ZBAR_H }     -- Page / Width / Height
+    if not PIC.btn then lines[#lines + 1] = { kind = 'zoom', h = PIC.ZBAR_H } end   -- Page / Width / Height (touch)
     local cap = NAV_Y - CY - 8 - 14 - (comic and 0 or PIC.art_text)
     for _, l in ipairs(lines) do cap = cap - l.h end
     get_img(it)
@@ -1608,10 +1661,20 @@ open_article = function(it)
   set_read(it, true)
   mode = 'article'
   if st.flt.read ~= 'all' then paginate() end
+  -- buttons: a comic opens as its picture fitted to the width (paged one way only), on a screen
+  -- turned to suit its shape
+  if PIC.btn and PIC.is_comic(it) and has_pic(it) then
+    art.zoom, art.zx, art.zy = 'w', 0, 0
+    PIC.auto_turn(it)
+  end
   refresh()
 end
 
 local function close_article()
+  if PIC.prev_screen then              -- undo the turn made for a comic
+    cfg.screen, PIC.prev_screen = PIC.prev_screen, nil
+    PIC.reorient()
+  end
   art = nil; mode = 'main'; scrub = false; paginate()
   -- stay on the page holding the item just read when it is still there
   refresh()
@@ -1651,7 +1714,7 @@ end
 
 -- the view a zoomed picture is shown in (under the zoom buttons, above the bottom bar)
 function PIC.zview()
-  local VX, VY = 8, CY + PIC.ZBAR_H
+  local VX, VY = 8, CY + (PIC.btn and 0 or PIC.ZBAR_H)   -- buttons mode has no zoom buttons
   return VX, VY, W - 16, NAV_Y - 4 - VY
 end
 
@@ -1847,9 +1910,57 @@ function PIC.zpan(ev)
   return true
 end
 
+-- the lines of the article's current page (text, zoom buttons, picture)
+function PIC.draw_art_lines(g, it)
+  local first = art.pages[art.page]
+  local last = (art.pages[art.page + 1] or (#art.lines + 1)) - 1
+  local y = CY
+  local relayout = false
+  for k = first, last do
+    local l = art.lines[k]
+    if l.kind == 'text' then g:text(20, y, l.text, { font = l.f, bold = l.bold })
+    elseif l.kind == 'zoom' then PIC.zoom_bar(g, it, y)
+    elseif l.kind == 'img' then
+      want_img(it)
+      if draw_picture(g, it, 24, y + 4, W - 48, l.cap) + 14 ~= l.h then relayout = true end
+    end
+    if not (k == first and l.kind == 'gap') then y = y + l.h end
+  end
+  -- the picture arrived with another height than laid out: lay the text out again around it
+  if relayout then
+    local pg = art.page
+    art = layout_article(it)
+    art.page = math.min(pg, #art.pages)
+    pcall(function() ctx:after(10, refresh) end)
+  end
+end
+
+-- buttons: the article's header shows where you are; its actions are in the menu (Back)
+function PIC.art_top_btn(g, it, pg, n)
+  header(g, '', nil, nil)
+  g:text(16, 20, ellipsize(FM, src_title(it), W - 200, true), { font = FM, bold = true })
+  g:text(W - 16, 20, pg .. '/' .. n, { font = FM, bold = true, align = 'right' })
+  local x = W - 24 - mw(FM, pg .. '/' .. n, true) - 24
+  if flags.pin[it.id] then pin(g, x, 36, 24, true); x = x - 36 end
+  if flags.fav[it.id] then heart(g, x, 39, 24, true) end
+end
+
 local function draw_article(g)
   local it = art.it
   if art.zoom then PIC.draw_zoom(g, it) end
+  if PIC.btn then
+    local zoomed = art.zoom ~= nil
+    local pg, n = zoomed and (art.zpage or 1) or art.page, zoomed and (art.zcount or 1) or #art.pages
+    PIC.art_top_btn(g, it, pg, n)
+    local function step(d)
+      if zoomed then PIC.zstep(d) else art.page = math.max(1, math.min(#art.pages, art.page + d)); refresh() end
+    end
+    PIC.btn_bar(g, { { 'left', 'Previous', function() step(-1) end }, { 'right', 'Next', function() step(1) end },
+      { 'ok', 'Close', function() close_article() end }, { 'back', 'Menu', function() PIC.menu_article(it) end } })
+    if zoomed then return end
+    PIC.draw_art_lines(g, it)
+    return
+  end
   header(g, '', nil, close_article)
   -- Archive / Unarchive and Link (QR code of the address), top right
   local archived = flags.arch[it.id] ~= nil
@@ -1894,27 +2005,7 @@ local function draw_article(g)
   -- the zoom buttons (which reach both edges) take their taps first
   hit(0, CY, 90, NAV_Y - CY, function() go(-1) end)
   hit(W - 90, CY, 90, NAV_Y - CY, function() go(1) end)
-  local first = art.pages[art.page]
-  local last = (art.pages[art.page + 1] or (#art.lines + 1)) - 1
-  local y = CY
-  local relayout = false
-  for k = first, last do
-    local l = art.lines[k]
-    if l.kind == 'text' then g:text(20, y, l.text, { font = l.f, bold = l.bold })
-    elseif l.kind == 'zoom' then PIC.zoom_bar(g, it, y)
-    elseif l.kind == 'img' then
-      want_img(it)
-      if draw_picture(g, it, 24, y + 4, W - 48, l.cap) + 14 ~= l.h then relayout = true end
-    end
-    if not (k == first and l.kind == 'gap') then y = y + l.h end
-  end
-  -- the picture arrived with another height than laid out: lay the text out again around it
-  if relayout then
-    local pg = art.page
-    art = layout_article(it)
-    art.page = math.min(pg, #art.pages)
-    pcall(function() ctx:after(10, refresh) end)
-  end
+  PIC.draw_art_lines(g, it)
   pager_bar(g, { page = art.page, count = n, rotate = true, pin = flags.pin[it.id], go = go,
     jump = function(k) art.page = k; refresh() end, on_fav = rotate,
     on_pin = function() toggle_pin(it); refresh() end })
@@ -1925,7 +2016,7 @@ local ROW_H = 66
 -- plus: an action for a "+" button at the top right (Sources: add a feed)
 local function draw_rows(g, title, rows, back, footer, plus)
   header(g, title, nil, back)
-  if plus then
+  if plus and not PIC.btn then      -- buttons mode has an "+ Add a feed" row instead
     local bx = W - 60
     g:rect(bx, 17, 44, 40, { radius = 8, line_width = 2 })
     g:line(bx + 12, 37, bx + 32, 37, { line_width = 3 })
@@ -1935,6 +2026,12 @@ local function draw_rows(g, title, rows, back, footer, plus)
   local per = (NAV_Y - CY) // (ROW_H + 6)
   local np = math.max(1, (#rows + per - 1) // per)
   if rows_page > np then rows_page = np end
+  -- buttons: the rows that do something on this page, one of them under the cursor
+  PIC.rshown, PIC.rnp = {}, np
+  for k = (rows_page - 1) * per + 1, math.min(#rows, rows_page * per) do
+    if rows[k].on then PIC.rshown[#PIC.rshown + 1] = rows[k] end
+  end
+  PIC.rcur = math.max(1, math.min(PIC.rcur or 1, #PIC.rshown))
   local y = CY
   for k = (rows_page - 1) * per + 1, math.min(#rows, rows_page * per) do
     local r = rows[k]
@@ -1943,6 +2040,9 @@ local function draw_rows(g, title, rows, back, footer, plus)
       g:line(16, y + 54, W - 16, y + 54)
     else
       g:rect(CX, y, CW, ROW_H, { radius = 8 })
+      if PIC.btn and r.on and PIC.rshown[PIC.rcur] == r then
+        g:rect(CX + 3, y + 3, CW - 6, ROW_H - 6, { radius = 6, line_width = 4 })
+      end
       local tx = CX + 14
       if r.check ~= nil then check(g, tx, y + (ROW_H - 24) // 2, r.check); tx = tx + 38 end
       local vw = r.value and (mw(FM, r.value) + 20) or 0
@@ -1956,6 +2056,13 @@ local function draw_rows(g, title, rows, back, footer, plus)
       if r.on then hit(CX, y, CW, ROW_H, r.on) end
     end
     y = y + ROW_H + 6
+  end
+  if PIC.btn then
+    if np > 1 then g:text(W - 16, 23, rows_page .. '/' .. np, { font = FM, bold = true, align = 'right' }) end
+    PIC.btn_bar(g, { { 'left', 'Up', function() PIC.rmove(-1) end }, { 'right', 'Down', function() PIC.rmove(1) end },
+      { 'ok', 'Choose', function() local r = PIC.rshown[PIC.rcur]; if r then r.on() end end },
+      { 'back', 'Back', function() PIC.back() end } })
+    return
   end
   nav_slots(g, true)
   -- footer: Exit (straight back to the news; the header's Back goes up one level) | page arrows |
@@ -1978,7 +2085,20 @@ local function draw_rows(g, title, rows, back, footer, plus)
   end
 end
 
-local function goto_mode(m) mode = m; rows_page = 1; refresh() end
+local function goto_mode(m) mode = m; rows_page = 1; PIC.rcur = 1; refresh() end
+
+-- buttons: move the row cursor, on to the next / previous page of rows at either end
+function PIC.rmove(d)
+  local n = #(PIC.rshown or {})
+  local c = (PIC.rcur or 1) + d
+  if c > n then
+    if rows_page < (PIC.rnp or 1) then rows_page = rows_page + 1; c = 1 else c = n end
+  elseif c < 1 then
+    if rows_page > 1 then rows_page = rows_page - 1; c = 999 else c = 1 end   -- 999: the page's last row
+  end
+  PIC.rcur = c
+  refresh()
+end
 
 local function lock_is_default()
   local ok, v = pcall(function() return ctx.lockscreen:is_default() end)
@@ -2149,6 +2269,8 @@ local function settings_rows()
       { label = 'Sources & categories', sub = #cfg.sources .. ' feeds', value = '\226\128\186', on = function() goto_mode('sources') end },
       { label = 'Refresh', sub = 'on battery, on a charger, retries', value = refresh_label(PIC.interval()), on = function() goto_mode('refresh') end },
       { label = 'Screensaver', sub = lock_is_default() and 'in use as lock screen' or 'clock + news on the lock screen', value = '\226\128\186', on = function() goto_mode('lock') end },
+      { label = 'Controls', sub = (PIC.btn and 'buttons' or 'touch') .. ((cfg.controls or 'auto') == 'auto' and ' (detected)' or ' (chosen)'),
+        value = '\226\128\186', on = function() goto_mode('controls') end },
       { label = 'Font', sub = cfg.font == 'ttf' and (PIC.ttf_ok and 'the .ttf chosen in Ink App \226\134\146 Fonts'
             or 'no .ttf found: put one in fonts/ on the card') or 'the reader\'s built-in font',
         value = cfg.font == 'ttf' and 'Reader .ttf' or 'Built-in', on = function()
@@ -2165,6 +2287,18 @@ local function settings_rows()
         end },
       { label = 'Storage', sub = 'cache, pinned, pictures', value = '\226\128\186', on = function() goto_mode('storage') end },
     }, function() goto_mode('main') end
+  elseif mode == 'controls' then
+    local CTRL = { { 'auto', 'Automatic' }, { 'touch', 'Touch' }, { 'buttons', 'Buttons only' } }
+    return 'Controls', {
+      { label = 'Controls', sub = 'now: ' .. (PIC.btn and 'buttons (Left, Right, OK, Back)' or 'touch'),
+        value = opt_label(CTRL, cfg.controls or 'auto'), on = function()
+          pick('Controls', CTRL, cfg.controls or 'auto', function(v) cfg.controls = v; save_cfg(); PIC.set_controls() end)
+        end },
+      { label = 'This reader', sub = 'model ' .. PIC.model .. ' \194\183 touchscreen: ' .. (PIC.touch and 'yes' or 'no')
+        .. (PIC.forced and ' (emulated)' or '') },
+      { label = 'Button test', sub = 'shows what each button sends (for bug reports)', value = '\226\128\186',
+        on = function() PIC.klog = {}; PIC.kback = 0; goto_mode('keytest') end },
+    }, function() goto_mode('settings') end
   elseif mode == 'catalog' then
     local rows = {}
     for k, S in ipairs(PIC.catalog()) do
@@ -2255,7 +2389,6 @@ local function settings_rows()
         end
       end
     end
-    if #rows == 0 then rows[1] = { label = 'No sources yet', sub = 'tap + at the top right to add feeds' } end
     -- "+" (top right): the catalog or a feed address of your own
     local function plus()
       open_modal('Add a feed', {
@@ -2263,6 +2396,9 @@ local function settings_rows()
         { label = 'Add feed address (RSS / Atom)', on = function() close_modal(); ask_url() end },
       })
     end
+    -- buttons cannot reach the "+": it is the first row instead
+    if PIC.btn then table.insert(rows, 1, { label = '+ Add a feed', sub = 'from the catalog, or an address of your own', on = plus }) end
+    if #rows == 0 then rows[1] = { label = 'No sources yet', sub = 'tap + at the top right to add feeds' } end
     return 'Sources', rows, function() goto_mode('settings') end, nil, plus
   elseif mode == 'lock' then
     local on = lock_is_default()
@@ -2480,7 +2616,13 @@ end
 
 function PIC.toggle_screen()
   cfg.screen = cfg.screen == 'landscape' and 'portrait' or 'landscape'
+  PIC.prev_screen = nil         -- chosen by hand: it stays after the comic is closed
   save_cfg()
+  PIC.reorient()
+end
+
+-- turn the screen to cfg.screen and follow it
+function PIC.reorient()
   PIC.turn()
   PIC.sync_screen()             -- the emulator turns at once; the reader from a later callback
   refresh()
@@ -2488,6 +2630,20 @@ function PIC.toggle_screen()
   for _, ms in ipairs({ 300, 1000, 2500 }) do
     pcall(function() ctx:after(ms, function() if PIC.sync_screen() then refresh() end end) end)
   end
+end
+
+-- buttons: turn the screen to suit a comic, wide ones landscape, tall ones portrait (not saved;
+-- close_article turns it back)
+function PIC.auto_turn(it)
+  if not PIC.can_rotate() then return end
+  get_img(it)
+  local d = PIC.mdim[it.id] or PIC.dim[it.id]
+  if not d then return end
+  local want = d[1] > d[2] * 1.2 and 'landscape' or 'portrait'
+  if want == cfg.screen then return end
+  PIC.prev_screen = PIC.prev_screen or cfg.screen
+  cfg.screen = want
+  PIC.reorient()
 end
 
 local MENU_W, MENU_RH = 250, 58
@@ -2533,8 +2689,12 @@ local function draw_modal(g)
   local shown = {}
   for k = (modal.page - 1) * per + 1, math.min(#rows, modal.page * per) do shown[#shown + 1] = rows[k] end
   if np > 1 then shown[#shown + 1] = { label = 'More\226\128\166 (' .. modal.page .. '/' .. np .. ')', on = function() modal.page = modal.page % np + 1; refresh() end } end
+  -- buttons: a cursor on one row, and a line saying which button does what
+  modal.shown = shown
+  PIC.mcur = math.max(1, math.min(PIC.mcur or 1, #shown))
+  local legend = PIC.btn and 30 or 0
   local tl = wrap(modal.title or '', FM, W - 100, true, 2)
-  local h = 20 + #tl * 26 + 10 + #shown * MODAL_RH + 14
+  local h = 20 + #tl * 26 + 10 + #shown * MODAL_RH + 14 + legend
   local x, w = 24, W - 48
   local y = math.max(TOP_H, (H - h) // 2)
   g:rect(x, y, w, h, { fill = true, color = 0 })
@@ -2542,13 +2702,17 @@ local function draw_modal(g)
   local ty = y + 18
   for _, l in ipairs(tl) do g:text(x + 20, ty, l, { font = FM, bold = true }); ty = ty + 26 end
   ty = ty + 10
-  for _, r in ipairs(shown) do
+  for k, r in ipairs(shown) do
     g:line(x + 12, ty, x + w - 12, ty)
+    if PIC.btn and k == PIC.mcur then g:rect(x + 8, ty + 4, w - 16, MODAL_RH - 8, { radius = 6, line_width = 4 }) end
     local tx = x + 20
     if r.checked ~= nil then check(g, tx, ty + 16, r.checked); tx = tx + 36 end
-    g:text(tx, ty + 16, ellipsize(FM, r.label, x + w - 20 - tx), { font = FM })
+    g:text(tx, ty + 16, ellipsize(FM, r.label, x + w - 20 - tx), { font = FM, bold = PIC.btn and k == PIC.mcur })
     hit(x, ty, w, MODAL_RH, r.on)
     ty = ty + MODAL_RH
+  end
+  if legend > 0 then
+    g:text(x + w // 2, ty + 8, 'Left / Right move  \194\183  OK choose  \194\183  Back close', { font = FS, align = 'center' })
   end
 end
 
@@ -2600,6 +2764,7 @@ function on_load(c)
     if cfg.screen ~= 'landscape' then cfg.screen = 'portrait' end
     if not PIC.ORDER_SUB[cfg.order] then cfg.order = 'mix' end
     if not PIC.OFFLINE_SUB[cfg.offline] then cfg.offline = 'all' end
+    PIC.detect()                        -- touch or buttons (before any layout: it decides the zoom row)
     PIC.apply_font()
     PIC.apply_screen()
     paginate()
@@ -2624,6 +2789,7 @@ end
 
 function on_draw(c, g)
   if not g then return end
+  PIC.front = true                      -- downloads asked for while drawing are for the screen
   local ok, e = pcall(function()
     g:clear(0)
     hits = {}
@@ -2640,6 +2806,7 @@ function on_draw(c, g)
     if not cfg then error(last_err or 'not loaded') end
     if mode == 'main' then draw_main(g)
     elseif mode == 'article' and art then draw_article(g)
+    elseif mode == 'keytest' then PIC.draw_keytest(g)
     else
       local title, rows, back, footer, plus = settings_rows()
       if title then draw_rows(g, title, rows, back, footer, plus) else mode = 'main'; draw_main(g) end
@@ -2649,6 +2816,7 @@ function on_draw(c, g)
     if qr then draw_qr(g) end
     if last_err then g:text(10, NAV_Y - 22, 'err: ' .. clean(tostring(last_err)):sub(1, 60), { font = FS }) end
   end)
+  PIC.front = false
   if not ok then
     pcall(function()
       g:clear(0)
@@ -2689,17 +2857,211 @@ local function back()
   if scrub then scrub = false; refresh(); return true end
   if menu_open then menu_open = false; refresh(); return true end
   if mode == 'article' then close_article(); return true end
-  if mode == 'sources' or mode == 'lock' or mode == 'storage' or mode == 'refresh' then goto_mode('settings'); return true end
+  if mode == 'sources' or mode == 'lock' or mode == 'storage' or mode == 'refresh' or mode == 'controls' then goto_mode('settings'); return true end
+  if mode == 'keytest' then goto_mode('controls'); return true end
   if mode == 'catalog' then goto_mode('sources'); return true end
   if mode == 'catsec' then goto_mode('catalog'); return true end
   if mode == 'catgrp' then goto_mode('catsec'); return true end
   if mode == 'settings' or mode == 'filter' then goto_mode('main'); return true end
   return false
 end
+PIC.back = back
+
+------------------------------------------------------------------ buttons mode
+-- For readers without a touchscreen (the X4 "Classic") or by choice (Settings -> Controls). Four
+-- buttons do everything: Left / Right move (the selected card, the row cursor, the article's
+-- pages), OK opens or chooses, Back opens the menu, which holds the rest. The bottom bar becomes
+-- a legend of the four buttons. Up / Down (side buttons, where there are any) turn pages.
+-- A comic opens as its picture fitted to the width on a screen turned to suit its shape.
+
+-- touch or buttons: device.json in storage (left by the harness to emulate another reader; real
+-- readers never have it), else the firmware's pointer flag, else the model name
+function PIC.detect()
+  local ov = jload('device.json')
+  local model, touch = ov and ov.model, ov and ov.touch
+  if model == nil then pcall(function() model = ctx.device.model end) end
+  if touch == nil then
+    local ok, p = pcall(function() return ctx.input.pointer end)
+    if ok and p ~= nil then touch = p == true end
+  end
+  if touch == nil then touch = not (type(model) == 'string' and model:lower() == 'x4') end
+  PIC.model, PIC.touch, PIC.forced = tostring(model or '?'), touch ~= false, ov ~= nil
+  local c = cfg.controls or 'auto'
+  PIC.btn = c == 'buttons' or (c == 'auto' and not PIC.touch)
+end
+
+-- after Settings -> Controls changed: the zoom row comes or goes, so the article is laid out again
+function PIC.set_controls()
+  PIC.detect()
+  wrapc = {}
+  PIC.relayout_keep()
+  refresh()
+end
+
+-- the bottom bar as a legend: acts = four { key, label, action } (left, right, ok, back); a tap on
+-- a slot does the same (for touch readers set to buttons)
+function PIC.btn_bar(g, acts)
+  g:line(0, NAV_Y, W, NAV_Y, { line_width = 2 })
+  local sw = W // 4
+  for k, a in ipairs(acts) do
+    local x0 = (k - 1) * sw
+    if k > 1 then g:line(x0, NAV_Y + 10, x0, H - 10) end
+    local cx = x0 + sw // 2
+    if a[1] == 'left' then arrow(g, cx, NAV_Y + 26, -1, true)
+    elseif a[1] == 'right' then arrow(g, cx, NAV_Y + 26, 1, true)
+    else g:text(cx, NAV_Y + 13, a[1] == 'ok' and 'OK' or 'Back', { font = FM, bold = true, align = 'center' }) end
+    g:text(cx, NAV_Y + 46, a[2], { font = FS, align = 'center' })
+    hit(x0, NAV_Y, sw, H - NAV_Y, a[3])
+  end
+end
+
+-- the selected card moves through the page, then on to the next / previous page
+function PIC.sel_move(d)
+  local page = pages[st.page]
+  if not page then return end
+  local s = (PIC.sel or 1) + d
+  if s > #page then
+    if st.page < #pages then st.page = st.page + 1; s = 1 else s = #page end
+  elseif s < 1 then
+    if st.page > 1 then st.page = st.page - 1; s = #pages[st.page] else s = 1 end
+  end
+  PIC.sel = s
+  refresh()
+end
+
+function PIC.quit()
+  pcall(function() ctx:save_state() end)
+  local ok = pcall(function() ctx:quit() end)
+  if not ok then toast('Use the Home button to leave') end
+  refresh()
+end
+
+-- the list's menu (Back): everything the touch screen's buttons and bar do
+function PIC.menu_main()
+  local it = PIC.selid and by_id[PIC.selid]
+  local function act(fn) return function() close_modal(); fn(); refresh() end end
+  local rows = {
+    { label = refreshing and 'Refreshing\226\128\166' or 'Refresh now', on = act(refresh_all) },
+    { label = 'Filter' .. (filter_active(st.flt) and ' (on)' or ''), on = act(function() goto_mode('filter') end) },
+  }
+  if it then
+    rows[#rows + 1] = { label = flags.fav[it.id] and 'Unfavourite the selected card' or 'Favourite the selected card',
+      on = act(function() toggle_fav(it) end) }
+    rows[#rows + 1] = { label = flags.pin[it.id] and 'Unpin the selected card' or 'Pin the selected card',
+      on = act(function() toggle_pin(it) end) }
+  end
+  rows[#rows + 1] = { label = 'Mark shown as read', on = act(mark_all_read) }
+  if PIC.can_rotate() then
+    rows[#rows + 1] = { label = cfg.screen == 'landscape' and 'Portrait view' or 'Landscape view', on = act(PIC.toggle_screen) }
+  end
+  rows[#rows + 1] = { label = 'Settings', on = act(function() goto_mode('settings') end) }
+  rows[#rows + 1] = { label = 'Close the app', on = act(PIC.quit) }
+  open_modal('Menu', rows)
+end
+
+-- the article's menu (Back)
+function PIC.menu_article(it)
+  local function act(fn) return function() close_modal(); fn(); refresh() end end
+  local archived = flags.arch[it.id] ~= nil
+  local rows = {
+    { label = flags.fav[it.id] and 'Unfavourite' or 'Favourite', on = act(function() toggle_fav(it) end) },
+    { label = flags.pin[it.id] and 'Unpin' or 'Pin (keep for later)', on = act(function() toggle_pin(it) end) },
+    { label = archived and 'Unarchive' or 'Archive (hide from the list)', on = act(function()
+        flags.arch[it.id] = (not archived) and now() or nil
+        save_flags()
+        toast(archived and 'Back in the list' or 'Archived')
+        close_article()
+      end) },
+    { label = 'Link (QR code for your phone)', on = act(function() show_qr(it.l) end) },
+  }
+  if PIC.can_rotate() then
+    rows[#rows + 1] = { label = cfg.screen == 'landscape' and 'Portrait view' or 'Landscape view', on = act(PIC.toggle_screen) }
+  end
+  rows[#rows + 1] = { label = 'Back to the list', on = act(close_article) }
+  open_modal('Article', rows)
+end
+
+-- one button press in buttons mode (already past key_ok)
+function PIC.btn_key(k)
+  if qr then if qr.img then pcall(function() qr.img:release() end) end; qr = nil; refresh(); return true end
+  local fwd, bwd = k == 'right' or k == 'down', k == 'left' or k == 'up'
+  if modal then
+    local n = math.max(1, #(modal.shown or {}))
+    if fwd then PIC.mcur = (PIC.mcur or 1) % n + 1
+    elseif bwd then PIC.mcur = ((PIC.mcur or 1) - 2) % n + 1
+    elseif k == 'ok' then local r = modal.shown and modal.shown[PIC.mcur]; if r and r.on then r.on() end
+    elseif k == 'back' then close_modal() end
+    refresh()
+    return true
+  end
+  if mode == 'main' then
+    if k == 'left' then PIC.sel_move(-1)
+    elseif k == 'right' then PIC.sel_move(1)
+    elseif k == 'up' or k == 'down' then turn(k == 'down' and 1 or -1); PIC.sel = 1
+    elseif k == 'ok' then local it = PIC.selid and by_id[PIC.selid]; if it then open_article(it) end
+    elseif k == 'back' then PIC.menu_main() end
+  elseif mode == 'article' and art then
+    if fwd or bwd then
+      local d = fwd and 1 or -1
+      if art.zoom then PIC.zstep(d) else art.page = math.max(1, math.min(#art.pages, art.page + d)) end
+    elseif k == 'ok' then close_article()
+    elseif k == 'back' then PIC.menu_article(art.it) end
+  else
+    if bwd then PIC.rmove(-1)
+    elseif fwd then PIC.rmove(1)
+    elseif k == 'ok' then local r = PIC.rshown and PIC.rshown[PIC.rcur]; if r then r.on() end
+    elseif k == 'back' then back() end
+  end
+  refresh()
+  return true
+end
+
+-- Settings -> Controls -> Button test: every input event as it arrives, for bug reports from
+-- readers we have not seen. Back twice in a row leaves (a tap on Back too).
+PIC.klog = {}
+function PIC.key_log(ev)
+  local parts = {}
+  pcall(function()
+    for k, v in pairs(ev) do if type(v) ~= 'table' and type(v) ~= 'function' then parts[#parts + 1] = tostring(k) .. '=' .. tostring(v) end end
+  end)
+  table.sort(parts)
+  table.insert(PIC.klog, 1, table.concat(parts, ' '))
+  while #PIC.klog > 14 do table.remove(PIC.klog) end
+  if ev.type == 'key' and ev.phase ~= 'up' and ev.phase ~= 'release' then
+    if ev.key == 'back' then PIC.kback = (PIC.kback or 0) + 1 else PIC.kback = 0 end
+    if PIC.kback >= 2 then PIC.kback = 0; goto_mode('controls') end
+  elseif ev.type == 'pointer' and ev.phase == 'up' and (ev.y or 999) < TOP_H and (ev.x or 999) < 120 then
+    goto_mode('controls')
+  end
+  refresh()
+end
+
+function PIC.draw_keytest(g)
+  header(g, 'Button test', nil, function() goto_mode('controls') end)
+  local y = CY
+  for _, l in ipairs(wrap('Press each button. What it sends is listed here, newest first. Back twice in a row leaves.', FS, W - 32)) do
+    g:text(16, y, l, { font = FS }); y = y + 20
+  end
+  y = y + 4
+  local info = 'model ' .. PIC.model .. ' \194\183 touchscreen ' .. (PIC.touch and 'yes' or 'no')
+    .. (PIC.forced and ' (emulated)' or '') .. ' \194\183 controls ' .. (PIC.btn and 'buttons' or 'touch')
+  for _, l in ipairs(wrap(info, FS, W - 32, true)) do g:text(16, y, l, { font = FS, bold = true }); y = y + 20 end
+  y = y + 10
+  for _, l in ipairs(PIC.klog) do
+    if y > H - 30 then break end
+    for _, w2 in ipairs(wrap(l, FS, W - 32, false, 2)) do g:text(16, y, w2, { font = FS }); y = y + 20 end
+    y = y + 4
+  end
+end
 
 function on_input(c, ev)
   if type(ev) ~= 'table' then return false end
   local ok, handled = pcall(function()
+    if mode == 'keytest' then PIC.key_log(ev); return true end
+    if PIC.btn and ev.type == 'key' then
+      if not key_ok(ev) then return true end
+      return PIC.btn_key(ev.key)
+    end
     -- the screen turned since the last frame: the taps' targets (hits) belong to the old layout
     if cfg and PIC.sync_screen() then refresh(); return true end
     if scrub and ev.type == 'pointer' and cur_pager then

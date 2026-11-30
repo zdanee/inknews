@@ -201,6 +201,60 @@ def test_pictures_are_saved_for_offline_after_a_refresh(tmp_path):
     assert emu.errors == []
 
 
+def make_classic(tmp_path):
+    """An X4 Classic: no touchscreen (device.json, as the harness leaves it)."""
+    files = tmp_path / "state" / "files"
+    files.mkdir(parents=True)
+    (files / "device.json").write_text('{"model": "x4", "touch": false}')
+    return make(tmp_path)
+
+
+def test_buttons_mode_list_article_and_menus(tmp_path):
+    emu = make_classic(tmp_path)
+    for label in ("Previous", "Next", "Open", "Menu"):          # the bottom bar is a button legend
+        assert emu.has_text(label), label
+    assert not emu.has_text("Filter")                          # no touch buttons in the header
+    emu.key("right")                                           # the second card
+    emu.key("ok")
+    assert emu.has_text("Close") and emu.has_text("Today: Light Rain, Minimum")
+    emu.key("back")                                            # the article's menu
+    assert emu.has_text("Article") and emu.has_text("Back to the list")
+    emu.key("ok")                                              # Favourite (the cursor starts there)
+    emu.key("back")
+    assert emu.has_text("Unfavourite")
+    emu.key("back")                                            # close the menu
+    emu.key("ok")                                              # close the article
+    assert emu.has_text("Open")
+    emu.key("back")                                            # the list's menu
+    assert emu.has_text("Settings") and emu.has_text("Close the app")
+    emu.key("left")                                            # from the first row up: wraps to the last
+    emu.key("left")                                            # ... Settings
+    emu.key("ok")
+    assert emu.has_text("Controls") and emu.has_text("buttons (detected)")
+    assert emu.errors == []
+
+
+def test_buttons_mode_controls_and_button_test(tmp_path):
+    emu = make_classic(tmp_path)
+    emu.key("back")
+    emu.key("left")
+    emu.key("left")
+    emu.key("ok")                                              # Settings
+    for _ in range(3):                                         # Sources, Refresh, Screensaver, Controls
+        emu.key("right")
+    emu.key("ok")                                              # Controls
+    assert any("touchscreen: no (emulated)" in t["text"] for t in emu.texts())
+    emu.key("right")
+    emu.key("right")                                           # Button test
+    emu.key("ok")
+    emu.key("ok")
+    assert any("key=ok" in t["text"] for t in emu.texts())
+    emu.key("back")
+    emu.key("back")                                            # twice: leaves the test
+    assert emu.has_text("Button test") and emu.has_text("This reader")
+    assert emu.errors == []
+
+
 def test_rotate_shortcut_and_order(tmp_path):
     emu = make(tmp_path)
     assert emu.has_text("Sun 29 Nov 2026") or emu.has_text("Sat 28 Nov 2026")   # exact date on the cards

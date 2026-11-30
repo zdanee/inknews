@@ -55,10 +55,11 @@ are the sample data of the tests; the comic is [xkcd](https://xkcd.com) by Randa
   without a network. (*Settings → Storage → Download for offline*: off, card pictures, or both.)
 - **Portrait or landscape**, switched from the bottom bar.
 - **Works without a touchscreen** (X4 Classic): detected automatically, or chosen in
-  *Settings → Controls*. Four buttons do everything: **Left / Right** move (the selected card, the
-  cursor, the pages), **OK** opens or chooses, **Back** opens the menu with all other actions. The
-  bottom bar shows which button does what. Comics open fitted to the width, on a screen turned to
-  suit the strip. *Settings → Controls → Button test* shows what each button sends; please include
+  *Settings → Controls*. Four buttons do everything: **Previous / Next** move (the selected card,
+  the pages; ▲ / ▼ in menus and lists), **OK** opens or chooses, **Back** opens the menu with all
+  other actions (refresh, filter, favourite, pin, …). The bottom bar sits above the buttons and
+  shows what each one does; *Settings → Controls → Button order* matches it to your reader. Comics
+  open fitted to the width, on a screen turned to suit the strip. *Settings → Controls → Button test* shows what each button sends; please include
   it in bug reports from readers we have not tested on.
 - **Refreshing**: an interval on battery and another on a charger, set times of day (e.g. 3:00 and
   21:15), and retries when a refresh was missed because there was no network.

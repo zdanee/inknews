@@ -468,7 +468,7 @@ local function src_by_id(sid) for _, s in ipairs(cfg.sources) do if s.id == sid 
 local function default_cfg()
   local c = { sources = {}, refresh = 60, lock_cats = { news = true, comics = false, weather = true, custom = false },
     lock_every = 15, cache_n = 20, pin_n = 50, images = true, screen = 'portrait', order = 'mix', font = 'system',
-    offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {}, controls = 'auto',
+    offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {}, controls = 'auto', key_order = 'back-ok-nav',
     clock = { style = 'segments', size = 'L', date_size = 'large', date_bold = false },
     weather = { on = false, unit = 'C' } }
   for _, k in ipairs(DEFAULT_SOURCES) do
@@ -1406,6 +1406,11 @@ end
 
 local function card_icons(g, it, x, y, w)
   local hx, px = x + w - 66, x + w - 26
+  if PIC.btn then   -- buttons: Favourite / Pin are in the menu; the card only shows what is set
+    if flags.fav[it.id] then heart(g, hx, y + 26, 22, true) end
+    if flags.pin[it.id] then pin(g, px, y + 24, 22, true) end
+    return
+  end
   heart(g, hx, y + 26, 22, flags.fav[it.id])
   pin(g, px, y + 24, 22, flags.pin[it.id])
   hit(hx - 22, y, 44, 50, function() toggle_fav(it); refresh() end)
@@ -1521,9 +1526,11 @@ local function header(g, title, sub, back, right_w)
   local x = 16
   right_w = right_w or 100
   if back then
-    arrow(g, 22, 36, -1, true)
-    g:text(36, 23, 'Back', { font = FM })
-    hit(0, 0, 120, TOP_H, back)
+    if not PIC.btn then   -- buttons: the Back button does this; no link on screen
+      arrow(g, 22, 36, -1, true)
+      g:text(36, 23, 'Back', { font = FM })
+      hit(0, 0, 120, TOP_H, back)
+    end
     -- centred between Back and an equal margin on the right (where Archive / + sit): the large
     -- font if it fits, else the medium one, else shortened with an ellipsis
     local room = W - 2 * 128
@@ -2059,7 +2066,7 @@ local function draw_rows(g, title, rows, back, footer, plus)
   end
   if PIC.btn then
     if np > 1 then g:text(W - 16, 23, rows_page .. '/' .. np, { font = FM, bold = true, align = 'right' }) end
-    PIC.btn_bar(g, { { 'left', 'Up', function() PIC.rmove(-1) end }, { 'right', 'Down', function() PIC.rmove(1) end },
+    PIC.btn_bar(g, { { 'left', 'Up', function() PIC.rmove(-1) end, 'up' }, { 'right', 'Down', function() PIC.rmove(1) end, 'down' },
       { 'ok', 'Choose', function() local r = PIC.rshown[PIC.rcur]; if r then r.on() end end },
       { 'back', 'Back', function() PIC.back() end } })
     return
@@ -2293,6 +2300,10 @@ local function settings_rows()
       { label = 'Controls', sub = 'now: ' .. (PIC.btn and 'buttons (Left, Right, OK, Back)' or 'touch'),
         value = opt_label(CTRL, cfg.controls or 'auto'), on = function()
           pick('Controls', CTRL, cfg.controls or 'auto', function(v) cfg.controls = v; save_cfg(); PIC.set_controls() end)
+        end },
+      { label = 'Button order', sub = 'the four buttons left to right: the bar matches them',
+        value = cfg.key_order == 'nav-ok-back' and 'Pages left' or 'Pages right', on = function()
+          pick('Button order (left to right)', PIC.KEY_ORDERS, cfg.key_order, function(v) cfg.key_order = v; save_cfg(); refresh() end)
         end },
       { label = 'This reader', sub = 'model ' .. PIC.model .. ' \194\183 touchscreen: ' .. (PIC.touch and 'yes' or 'no')
         .. (PIC.forced and ' (emulated)' or '') },
@@ -2678,6 +2689,8 @@ local function draw_modal(g)
   hits = {}
   hit(0, 0, W, H, close_modal)
   local per = math.max(3, math.min(9, (H - 190) // MODAL_RH))
+  -- buttons: the popup stays between the header and the bottom bar (which shows its buttons)
+  if PIC.btn then per = math.max(2, math.min(9, (NAV_Y - TOP_H - 70) // MODAL_RH - 1)) end
   local rows = modal.rows
   local np = math.max(1, (#rows + per - 1) // per)
   local shown = {}
@@ -2686,11 +2699,12 @@ local function draw_modal(g)
   -- buttons: a cursor on one row, and a line saying which button does what
   modal.shown = shown
   PIC.mcur = math.max(1, math.min(PIC.mcur or 1, #shown))
-  local legend = PIC.btn and 30 or 0
+  local legend = 0   -- (buttons: the bottom bar says what each button does in the popup)
   local tl = wrap(modal.title or '', FM, W - 100, true, 2)
   local h = 20 + #tl * 26 + 10 + #shown * MODAL_RH + 14 + legend
   local x, w = 24, W - 48
   local y = math.max(TOP_H, (H - h) // 2)
+  if PIC.btn then y = TOP_H + math.max(0, (NAV_Y - TOP_H - h) // 2) end
   g:rect(x, y, w, h, { fill = true, color = 0 })
   g:rect(x, y, w, h, { line_width = 3, radius = 10 })
   local ty = y + 18
@@ -2758,6 +2772,7 @@ function on_load(c)
     if cfg.screen ~= 'landscape' then cfg.screen = 'portrait' end
     if not PIC.ORDER_SUB[cfg.order] then cfg.order = 'mix' end
     if not PIC.OFFLINE_SUB[cfg.offline] then cfg.offline = 'all' end
+    if not PIC.KEY_ORDER_KEYS[cfg.key_order] then cfg.key_order = 'back-ok-nav' end
     PIC.detect()                        -- touch or buttons (before any layout: it decides the zoom row)
     PIC.apply_font()
     PIC.apply_screen()
@@ -2806,7 +2821,7 @@ function on_draw(c, g)
       if title then draw_rows(g, title, rows, back, footer, plus) else mode = 'main'; draw_main(g) end
     end
     if menu_open and mode == 'main' then draw_menu(g) end
-    if modal then draw_modal(g) end
+    if modal then draw_modal(g); if PIC.btn then PIC.btn_bar_modal(g) end end
     if qr then draw_qr(g) end
     if last_err then g:text(10, NAV_Y - 22, 'err: ' .. clean(tostring(last_err)):sub(1, 60), { font = FS }) end
   end)
@@ -2894,19 +2909,51 @@ end
 
 -- the bottom bar as a legend: acts = four { key, label, action } (left, right, ok, back); a tap on
 -- a slot does the same (for touch readers set to buttons)
+-- the physical order of the four buttons, left to right (Settings -> Controls -> Button order);
+-- each slot of the bar sits above its button
+PIC.KEY_ORDERS = { { 'back-ok-nav', 'Back, OK, Previous, Next' }, { 'nav-ok-back', 'Previous, Next, OK, Back' } }
+PIC.KEY_ORDER_KEYS = { ['back-ok-nav'] = { 'back', 'ok', 'left', 'right' }, ['nav-ok-back'] = { 'left', 'right', 'ok', 'back' } }
+
+-- an upright triangle (dir -1 up, 1 down), as arrow() draws the sideways ones
+function PIC.varrow(g, cx, cy, dir)
+  local s = 12
+  local pts = dir < 0 and { cx - s, cy + s // 2, cx, cy - s // 2, cx + s, cy + s // 2 }
+    or { cx - s, cy - s // 2, cx, cy + s // 2, cx + s, cy - s // 2 }
+  g:polygon(pts, { fill = true })
+end
+
+-- the bottom bar as a legend: acts = { key, label, action [, 'up' / 'down'] } for left, right, ok
+-- and back, placed in the buttons' physical order; Left / Right show as ▲ / ▼ where they move up
+-- and down a list. A tap on a slot does the same (for touch readers set to buttons).
 function PIC.btn_bar(g, acts)
+  g:rect(0, NAV_Y, W, H - NAV_Y, { fill = true, color = 0 })   -- also drawn over a popup's screen
   g:line(0, NAV_Y, W, NAV_Y, { line_width = 2 })
+  local by = {}
+  for _, a in ipairs(acts) do by[a[1]] = a end
+  local order = PIC.KEY_ORDER_KEYS[cfg.key_order] or PIC.KEY_ORDER_KEYS['back-ok-nav']
   local sw = W // 4
-  for k, a in ipairs(acts) do
+  for k, key in ipairs(order) do
+    local a = by[key]
     local x0 = (k - 1) * sw
     if k > 1 then g:line(x0, NAV_Y + 10, x0, H - 10) end
-    local cx = x0 + sw // 2
-    if a[1] == 'left' then arrow(g, cx, NAV_Y + 26, -1, true)
-    elseif a[1] == 'right' then arrow(g, cx, NAV_Y + 26, 1, true)
-    else g:text(cx, NAV_Y + 13, a[1] == 'ok' and 'OK' or 'Back', { font = FM, bold = true, align = 'center' }) end
-    g:text(cx, NAV_Y + 46, a[2], { font = FS, align = 'center' })
-    hit(x0, NAV_Y, sw, H - NAV_Y, a[3])
+    if a then
+      local cx = x0 + sw // 2
+      if a[4] == 'up' then PIC.varrow(g, cx, NAV_Y + 26, -1)
+      elseif a[4] == 'down' then PIC.varrow(g, cx, NAV_Y + 26, 1)
+      elseif key == 'left' then arrow(g, cx, NAV_Y + 26, -1, true)
+      elseif key == 'right' then arrow(g, cx, NAV_Y + 26, 1, true)
+      else g:text(cx, NAV_Y + 13, key == 'ok' and 'OK' or 'Back', { font = FM, bold = true, align = 'center' }) end
+      g:text(cx, NAV_Y + 46, a[2], { font = FS, align = 'center' })
+      hit(x0, NAV_Y, sw, H - NAV_Y, a[3])
+    end
   end
+end
+
+-- the bar while a popup is open: Left / Right walk its rows
+function PIC.btn_bar_modal(g)
+  local function go(d) PIC.btn_key(d) end
+  PIC.btn_bar(g, { { 'left', 'Up', function() go('left') end, 'up' }, { 'right', 'Down', function() go('right') end, 'down' },
+    { 'ok', 'Choose', function() go('ok') end }, { 'back', 'Close', function() go('back') end } })
 end
 
 -- the selected card moves through the page, then on to the next / previous page

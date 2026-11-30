@@ -468,7 +468,7 @@ local function src_by_id(sid) for _, s in ipairs(cfg.sources) do if s.id == sid 
 local function default_cfg()
   local c = { sources = {}, refresh = 60, lock_cats = { news = true, comics = false, weather = true, custom = false },
     lock_every = 15, cache_n = 20, pin_n = 50, images = true, screen = 'portrait', order = 'mix', font = 'system',
-    zoom_pre = false, refresh_chg = 0, retry = 60, retry_chg = true, times = {},
+    offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {},
     clock = { style = 'segments', size = 'L', date_size = 'large', date_bold = false },
     weather = { on = false, unit = 'C' } }
   for _, k in ipairs(DEFAULT_SOURCES) do
@@ -784,7 +784,7 @@ local function prune()
     for _, e in ipairs(list) do
       local name = type(e) == 'table' and e.name or e
       local id = type(name) == 'string' and (name:match('^b%-(%x+)%.txt$') or name:match('^i%-(%x+)%.jpg$')
-        or name:match('^i%-(%x+)%-[whs]%d*%.jpg$'))
+        or name:match('^i%-(%x+)%-[whsm]%d*%.jpg$'))
       if id and not keep[id] then sremove(name) end
     end
   end
@@ -839,6 +839,7 @@ local function finish_refresh()
   schedule_refresh()
   refresh()
   PIC.fetch_new()             -- feeds ticked in the catalog while this refresh ran
+  if not missed then PIC.prefetch() end   -- pictures for offline reading (cfg.offline)
 end
 
 local function refresh_sources(list)
@@ -1024,47 +1025,6 @@ function PIC.fetch_jpeg(src, w, h, q, name, done)
   try(1, 1, 1)
 end
 
--- the original picture's size, read from the start of its file (PNG, GIF, JPEG, WebP headers)
-function PIC.head_size(b)
-  if type(b) ~= 'string' or #b < 30 then return nil end
-  local function be(i, n) local v = 0; for k = i, i + n - 1 do v = v * 256 + b:byte(k) end; return v end
-  local function le(i, n) local v = 0; for k = i + n - 1, i, -1 do v = v * 256 + b:byte(k) end; return v end
-  if b:sub(1, 8) == '\137PNG\r\n\26\n' then return be(17, 4), be(21, 4) end
-  if b:sub(1, 4) == 'GIF8' then return le(7, 2), le(9, 2) end
-  if b:sub(1, 4) == 'RIFF' and b:sub(9, 12) == 'WEBP' then
-    local c = b:sub(13, 16)
-    if c == 'VP8X' then return le(25, 3) + 1, le(28, 3) + 1 end
-    if c == 'VP8 ' then return le(27, 2) & 0x3fff, le(29, 2) & 0x3fff end
-    if c == 'VP8L' then
-      local b1, b2, b3, b4 = b:byte(22), b:byte(23), b:byte(24), b:byte(25)
-      return 1 + (((b2 & 0x3f) << 8) | b1), 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6))
-    end
-    return nil
-  end
-  if b:sub(1, 2) == '\255\216' then
-    local i = 3
-    while i + 9 <= #b do
-      if b:byte(i) ~= 0xFF then return nil end
-      local m = b:byte(i + 1)
-      if m >= 0xC0 and m <= 0xCF and m ~= 0xC4 and m ~= 0xC8 and m ~= 0xCC then return be(i + 7, 2), be(i + 5, 2) end
-      i = i + 2 + be(i + 2, 2)
-    end
-  end
-  return nil
-end
-
--- ask for the first 32 KB of the original once; the size is kept on the item (it.ow, it.oh)
-PIC.osize_asked = {}
-function PIC.want_osize(it, done)
-  if it.ow or not (it.im and it.im ~= '') or PIC.osize_asked[it.id] then return end
-  PIC.osize_asked[it.id] = true
-  net_get(it.im, function(res)
-    local w, h = PIC.head_size(type(res) == 'table' and res.body)
-    if w and h and w > 0 and h > 0 then it.ow, it.oh = w, h; PIC.save_item(it) end
-    if done then done() end
-  end, 'bytes=0-32767')
-end
-
 -- the comic on a web page: SMBC-style <img id="cc-comic">, else og:image / twitter:image
 function PIC.page_img(html, base)
   if type(html) ~= 'string' then return nil end
@@ -1097,7 +1057,7 @@ local function want_img(it)
   local function fetch(src)
     PIC.fetch_jpeg(src, IMG_W, PIC.req_h, 60, name, function(ok)
       imgstate[it.id] = ok and 'ok' or 'fail'
-      if ok and cfg.zoom_pre then PIC.want_zoom(it, 'w'); PIC.want_zoom(it, 'h') end   -- "In advance"
+      if ok and cfg.offline == 'all' then PIC.want_zoom(it) end   -- the full-size copy too
     end)
   end
   if it.im and it.im ~= '' then fetch(it.im); return end
@@ -1143,53 +1103,76 @@ local function release_except(keep)
   end
 end
 
------------------------------------------------------------------- zoomed pictures
--- A second, larger JPEG of the same picture, made by the resizer from the original:
---   'w' fit to width:  776 px wide (the landscape view; scaled down in portrait), up to 2400 tall
---   'h' fit to height: 592 px tall (the portrait view; scaled down in landscape), up to 2400 wide
--- The reader cannot draw part of a decoded picture (g:image's src fails on runtime pictures), so
--- the view draws the whole picture shifted by the scroll position and covers what lies outside.
---   's' free scale (the magnifier: -, +, 1:1): the original at scale zs; fetched at the original's
---       size times min(zs, 1) (never larger: beyond 100 % the reader enlarges it), long side <= 2400
--- Files: i-<id>-w.jpg / i-<id>-h.jpg / i-<id>-s<percent>.jpg, greyscale at quality 40.
-PIC.zstate = {}              -- [id .. '-' .. suffix] = 'loading' | 'ok' | 'fail'
-PIC.zdec = {}                -- [id .. '-' .. suffix] = decoded picture
-PIC.ZSIZE = { w = { 776, 2400 }, h = { 2400, 592 } }
+------------------------------------------------------------------ full-size pictures
+-- One full-size copy per picture, i-<id>-m.jpg: greyscale, quality 60 (lower qualities show JPEG
+-- noise around line art once dithered), the original's own size up
+-- to 2400 px on the long side (never enlarged; smaller again when it would pass the 128 KB download
+-- limit). Every zoom is drawn from it on the reader: fit to width / height, the magnifier (its
+-- 100 % = 1:1 is this copy's own pixels), in either orientation, so zooming needs no network.
+-- It is fetched when a zoom is opened, or with the "Download for offline" setting right after each
+-- refresh (PIC.prefetch). The reader cannot draw part of a decoded picture (g:image's src fails on
+-- runtime pictures), so a zoom draws the whole picture shifted and covers what lies outside.
+PIC.zstate = {}              -- [id .. '-m'] = 'loading' | 'ok' | 'fail'
+PIC.zdec = {}                -- [id .. '-m'] = decoded picture
+PIC.mdim = {}                -- [id] = { w, h } of the full-size copy (kept after release)
 PIC.ZSTEPS = { 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 2.5, 3 }
 
--- the file suffix and fetch size of a zoom: m = 'w' | 'h' | 's' (with zs)
-function PIC.zspec(it, m, zs)
-  if m ~= 's' then return m, PIC.ZSIZE[m][1], PIC.ZSIZE[m][2] end
-  local pct = math.max(5, math.min(100, math.floor((zs or 1) * 100 + 0.5)))
-  local w, h = math.ceil((it.ow or 776) * pct / 100), math.ceil((it.oh or 776) * pct / 100)
-  local k = math.min(1, 2400 / math.max(w, h))
-  return 's' .. pct, math.max(16, math.floor(w * k)), math.max(16, math.floor(h * k))
-end
+-- the file suffix of the full-size copy (the same for every zoom; kept as a function for callers)
+function PIC.zspec() return 'm' end
 
-function PIC.want_zoom(it, m, zs)
-  if m == 's' and not it.ow then PIC.want_osize(it); return end
-  local suffix, w, h = PIC.zspec(it, m, zs)
-  local key = it.id .. '-' .. suffix
-  if PIC.zstate[key] then return end
+function PIC.want_zoom(it)
+  local key = it.id .. '-m'
+  if PIC.zstate[key] then return end           -- a failed one is tried again by PIC.prefetch only
   local name = 'i-' .. key .. '.jpg'
   local okx, ex = pcall(function() return ctx.storage:exists(name) end)
   if okx and ex then PIC.zstate[key] = 'ok'; return end
   if not (it.im and it.im ~= '') then return end      -- the picture's address comes with want_img
   PIC.zstate[key] = 'loading'
-  PIC.fetch_jpeg(it.im, w, h, 40, name, function(ok) PIC.zstate[key] = ok and 'ok' or 'fail' end)
+  PIC.fetch_jpeg(it.im, 2400, 2400, 60, name, function(ok) PIC.zstate[key] = ok and 'ok' or 'fail' end)
 end
 
-function PIC.get_zoom(it, m, zs)
-  local key = it.id .. '-' .. PIC.zspec(it, m, zs)
+function PIC.get_zoom(it)
+  local key = it.id .. '-m'
   if PIC.zdec[key] then return PIC.zdec[key] end
-  if PIC.zstate[key] ~= 'ok' then return nil end
+  if PIC.zstate[key] ~= 'ok' then
+    -- downloaded in an earlier session (the state is per session)
+    local okx, ex = pcall(function() return ctx.storage:exists('i-' .. key .. '.jpg') end)
+    if not (okx and ex) then return nil end
+    PIC.zstate[key] = 'ok'
+  end
   local b = sread('i-' .. key .. '.jpg')
   if not b then PIC.zstate[key] = nil; return nil end
   extend()
   local ok, im = pcall(function() return ctx.image:decode(b) end)
-  if ok and im then PIC.zdec[key] = im; return im end
+  if ok and im then
+    PIC.zdec[key] = im
+    local w, h = tonumber(im.width), tonumber(im.height)
+    if w and h and w > 0 and h > 0 then PIC.mdim[it.id] = { w, h } end
+    return im
+  end
   PIC.zstate[key] = 'fail'
   return nil
+end
+
+-- Download for offline (cfg.offline): after a refresh, fetch every item's card picture ('cards'),
+-- and its full-size copy too ('all'), newest first, so the day's news and comics work without a
+-- network. The header counts down what is left.
+PIC.OFFLINE = { { 'off', 'Off' }, { 'cards', 'Card pictures' }, { 'all', 'Card pictures + full size' } }
+PIC.OFFLINE_SUB = { off = 'pictures load when they are shown', cards = 'card pictures after each refresh',
+  all = 'card pictures and full-size copies after each refresh: zoom works offline' }
+function PIC.prefetch()
+  if not cfg.images or cfg.offline == 'off' then return end
+  extend()
+  for _, it in ipairs(items) do
+    if has_pic(it) then
+      if imgstate[it.id] == 'fail' then imgstate[it.id] = nil end          -- another try
+      if PIC.zstate[it.id .. '-m'] == 'fail' then PIC.zstate[it.id .. '-m'] = nil end
+      want_img(it)
+      -- (a comic whose picture comes from its page gets its full-size copy once want_img found it)
+      if cfg.offline == 'all' then PIC.want_zoom(it) end
+    end
+  end
+  PIC.pf = #queue > 0 or busy
 end
 
 ------------------------------------------------------------------ marks
@@ -1492,6 +1475,11 @@ end
 
 local function status_line()
   if refreshing then return 'Refreshing ' .. refreshing.done .. '/' .. refreshing.total .. '\226\128\166' end
+  -- pictures for offline reading still on their way (each picture is one or more requests)
+  if PIC.pf then
+    if #queue == 0 and not busy then PIC.pf = nil
+    else return 'Saving pictures for offline: ' .. #queue .. ' left\226\128\166' end
+  end
   local s = flt_label() .. ' \194\183 ' .. #view .. ' items'
   if st.last and st.last > 0 then s = s .. ' \194\183 ' .. hhmm(st.last) end
   if st.missed then s = s .. ' \194\183 offline' end
@@ -1667,28 +1655,39 @@ function PIC.zview()
   return VX, VY, W - 16, NAV_Y - 4 - VY
 end
 
--- the scale (shown size / original size) the picture is seen at now; nil until the original's
--- size is known
+-- the scale (shown size / full-size copy) the picture is seen at now; nil until the copy is here
 function PIC.cur_scale(it)
-  if not it.ow then return nil end
+  local d = PIC.mdim[it.id]
+  if not d then return nil end
   local _, _, VW, VH = PIC.zview()
   if art.zoom == 's' then return art.zs end
-  if art.zoom == 'w' then return VW / it.ow end
-  if art.zoom == 'h' then return VH / it.oh end
+  if art.zoom == 'w' then return VW / d[1] end
+  if art.zoom == 'h' then return VH / d[2] end
   for _, l in ipairs(art.lines) do
-    if l.kind == 'img' then local pw = PIC.fit(it, W - 48, l.cap); return pw / it.ow end
+    if l.kind == 'img' then local pw = PIC.fit(it, W - 48, l.cap); return pw / d[1] end
   end
-  return VW / it.ow
+  return VW / d[1]
 end
 
--- the magnifier: dir = 1 (+), -1 (-) or 0 (1:1, the original's own pixels)
+-- the magnifier: dir = 1 (+), -1 (-) or 0 (1:1, the full-size copy's own pixels)
 function PIC.magnify(it, dir)
-  if not it.ow then
-    toast('Reading the picture size\226\128\166')
-    PIC.want_osize(it, function() if it.ow and art and art.it == it then PIC.magnify(it, dir) end end)
+  if not PIC.get_zoom(it) then
+    -- the full-size copy is not here yet: fetch it, then magnify once it has arrived
+    PIC.want_zoom(it)
+    if PIC.zstate[it.id .. '-m'] == 'fail' then toast('The full-size picture is not available'); return end
+    toast('Downloading the full-size picture\226\128\166')
+    local tries = 0
+    local function again()
+      tries = tries + 1
+      if not (art and art.it == it) then return end
+      if PIC.get_zoom(it) then PIC.magnify(it, dir)
+      elseif tries < 40 and PIC.zstate[it.id .. '-m'] == 'loading' then pcall(function() ctx:after(1000, again) end) end
+    end
+    pcall(function() ctx:after(1000, again) end)
     return
   end
-  local most = math.min(3, 4096 / math.max(it.ow, it.oh))      -- the reader draws up to 4096 px
+  local d = PIC.mdim[it.id]
+  local most = math.min(3, 4096 / math.max(d[1], d[2]))      -- the reader draws up to 4096 px
   local cur, s = PIC.cur_scale(it) or 1, 1
   if dir > 0 then
     s = nil
@@ -1708,7 +1707,6 @@ function PIC.magnify(it, dir)
     art.zx, art.zy = 0, 0
   end
   art.zoom, art.zs = 's', s
-  PIC.want_zoom(it, 's', s)
   toast(math.floor(s * 100 + 0.5) .. ' %')
   refresh()
 end
@@ -1756,12 +1754,11 @@ function PIC.draw_zoom(g, it)
   local m, zs = art.zoom, art.zs
   local VX, VY, VW, VH = PIC.zview()
   want_img(it)                      -- finds the picture's address (a comic's page) when needed
-  PIC.want_zoom(it, m, zs)
-  local im = PIC.get_zoom(it, m, zs)
+  PIC.want_zoom(it)
+  local im = PIC.get_zoom(it)
   if not im then
-    local key = it.id .. '-' .. PIC.zspec(it, m, zs)
-    local s = PIC.zstate[key] == 'fail' and 'Zoomed picture not available'
-      or 'Loading the zoomed picture\226\128\166'
+    local s = PIC.zstate[it.id .. '-m'] == 'fail' and 'Zoomed picture not available'
+      or 'Loading the full-size picture\226\128\166'
     g:text(W // 2, VY + VH // 2 - 12, s, { font = FM, align = 'center' })
     art.zcount, art.zpage, art.zgeo = 1, 1, nil
     return
@@ -1770,7 +1767,7 @@ function PIC.draw_zoom(g, it)
   local dw, dh
   if m == 'w' then dw = VW; dh = math.max(1, ih * VW // iw)
   elseif m == 'h' then dh = VH; dw = math.max(1, iw * VH // ih)
-  else dw, dh = math.floor((it.ow or iw) * zs), math.floor((it.oh or ih) * zs) end
+  else dw, dh = math.floor(iw * zs), math.floor(ih * zs) end   -- the magnifier: zs x the full-size copy
   local k = math.min(1, 4096 / math.max(dw, dh))
   dw, dh = math.max(1, math.floor(dw * k)), math.max(1, math.floor(dh * k))
   local sx, sy = math.max(40, VW * 85 // 100), math.max(40, VH * 85 // 100)   -- steps keep 15 % of the last view
@@ -2340,9 +2337,13 @@ local function settings_rows()
           for _, n in ipairs(PIN_OPTS) do o[#o + 1] = { n, n .. ' items' } end
           pick('Pinned to keep', o, cfg.pin_n, function(v) cfg.pin_n = v; save_cfg(); refresh() end)
         end },
-      { label = 'Zoomed pictures', sub = cfg.zoom_pre and 'fetched with each picture (more storage)' or 'fetched when you tap Width / Height',
-        value = cfg.zoom_pre and 'In advance' or 'On demand', on = function()
-          cfg.zoom_pre = not cfg.zoom_pre; save_cfg(); refresh()
+      { label = 'Download for offline', sub = PIC.OFFLINE_SUB[cfg.offline] or '',
+        value = cfg.offline == 'all' and 'Full size' or cfg.offline == 'cards' and 'Cards' or 'Off', on = function()
+          pick('Download for offline', PIC.OFFLINE, cfg.offline, function(v)
+            cfg.offline = v; save_cfg()
+            if v ~= 'off' then PIC.prefetch() end   -- the current items now, not only after the next refresh
+            refresh()
+          end)
         end },
       { label = 'Pictures', sub = cfg.images and 'cards with pictures, fetched as JPEG' or 'text only', value = cfg.images and 'On' or 'Off', on = function()
           cfg.images = not cfg.images; save_cfg(); paginate(); refresh()
@@ -2598,6 +2599,7 @@ function on_load(c)
     load_all()
     if cfg.screen ~= 'landscape' then cfg.screen = 'portrait' end
     if not PIC.ORDER_SUB[cfg.order] then cfg.order = 'mix' end
+    if not PIC.OFFLINE_SUB[cfg.offline] then cfg.offline = 'all' end
     PIC.apply_font()
     PIC.apply_screen()
     paginate()

@@ -99,8 +99,8 @@ def test_zoom_controls(tmp_path):
     emu.tap_text("Sample Comic")
     # the zoom row: page / width / height icons (centres 42, 100, 158), then -, +, 1:1
     row = next(t for t in emu.texts() if t["text"] == "1:1")["y"] + 12
-    emu.tap_text("1:1")              # needs the original's size first: offline it cannot be read
-    assert "Reading the picture size…" in emu.toasts
+    emu.tap_text("1:1")              # needs the full-size copy: offline it cannot be fetched
+    assert "Downloading the full-size picture…" in emu.toasts or "The full-size picture is not available" in emu.toasts
     emu.tap(100, row)                # fit to width
     emu.wait("5s")                   # offline: the resizers have no fixture, so no zoomed picture
     assert emu.has_text("Zoomed picture not available")
@@ -189,6 +189,15 @@ def test_feed_catalog(tmp_path):
     assert "added" not in sub_of(emu, "Sports")
     emu.tap_text("Gaming")           # 12 feeds: shown at once, under their group headings
     assert emu.has_text("News") and emu.has_text("IGN")
+    assert emu.errors == []
+
+
+def test_pictures_are_saved_for_offline_after_a_refresh(tmp_path):
+    emu = make(tmp_path)             # the first refresh is done; nothing was opened
+    resizer = [l for l in emu.log if "images.weserv.nl" in l or "imagecdn.app" in l]
+    # the comic's card picture and its full-size copy (up to 2400 px) were both asked for
+    assert any("w%3D432" in l or "w=432" in l for l in resizer), resizer[:3]
+    assert any("w=2400" in l for l in resizer), resizer[:3]
     assert emu.errors == []
 
 

@@ -50,6 +50,9 @@ are the sample data of the tests; the comic is [xkcd](https://xkcd.com) by Randa
 - **Pictures** made for e-ink: resized and greyscaled by an image service, then dithered on the
   reader. Comics show only their picture and can be zoomed: fit to page, width or height, a
   magnifier (−, +, 1:1), scrolling with the arrows, the edges or a drag.
+- **Offline reading**: sync at home, read anywhere. After each refresh the app saves every item's
+  card picture and a full-size greyscale copy; all zooming and screen turns work from that copy
+  without a network. (*Settings → Storage → Download for offline*: off, card pictures, or both.)
 - **Portrait or landscape**, switched from the bottom bar.
 - **Refreshing**: an interval on battery and another on a charger, set times of day (e.g. 3:00 and
   21:15), and retries when a refresh was missed because there was no network.

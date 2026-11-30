@@ -68,6 +68,25 @@ def test_back_offers_leave_and_menu_closes_app(tmp_path):
     emu.answer(False)
     emu.tap(446, 36)
     emu.tap_text("Close the app")
+    assert emu.has_text("Close Ink News?")          # the firmware asks first
+    emu.answer(False)
+    assert emu.running
+    emu.wait("1s")
+    if not emu.has_text("Close the app"):
+        emu.tap(446, 36)
+    emu.tap_text("Close the app")
+    emu.answer(True)
+    assert not emu.running
+    assert emu.errors == []
+
+
+def test_buttons_mode_close_the_app(tmp_path):
+    emu = make_classic(tmp_path)
+    emu.key("back")                                 # the menu
+    emu.key("left")                                 # from the first row up: the last, Close the app
+    emu.key("ok")
+    assert emu.has_text("Close Ink News?")
+    emu.answer(True)                                # (the harness turns OK on a focused Yes into this)
     assert not emu.running
     assert emu.errors == []
 

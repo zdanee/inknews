@@ -2659,13 +2659,7 @@ local function draw_menu(g)
     entries[#entries + 1] = { cfg.screen == 'landscape' and 'Portrait view' or 'Landscape view',
       function() menu_open = false; PIC.toggle_screen() end }
   end
-  entries[#entries + 1] = { 'Close the app', function()
-    menu_open = false
-    pcall(function() ctx:save_state() end)
-    local ok = pcall(function() ctx:quit() end)
-    if not ok then toast('Use the Home button to leave') end
-    refresh()
-  end }
+  entries[#entries + 1] = { 'Close the app', function() menu_open = false; PIC.quit() end }
   local MENU_X = W - 260
   local y = TOP_H - 4
   local h = #entries * MENU_RH + 8
@@ -2929,11 +2923,19 @@ function PIC.sel_move(d)
   refresh()
 end
 
+-- close the app, after a Yes in the firmware's dialog (its buttons answer to Left / Right / OK)
 function PIC.quit()
-  pcall(function() ctx:save_state() end)
-  local ok = pcall(function() ctx:quit() end)
-  if not ok then toast('Use the Home button to leave') end
-  refresh()
+  local function leave()
+    pcall(function() ctx:save_state() end)
+    local ok = pcall(function() ctx:quit() end)
+    if not ok then toast('Use the Home button to leave') end
+    refresh()
+  end
+  local ok = pcall(function()
+    ctx.dialog:confirm({ title = 'Close Ink News?', text = 'Your news stays saved for next time.' },
+      function(c, yes) if yes then leave() end end)
+  end)
+  if not ok then leave() end
 end
 
 -- the list's menu (Back): everything the touch screen's buttons and bar do

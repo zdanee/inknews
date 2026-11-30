@@ -1,0 +1,256 @@
+News by region	World	BBC World	https://feeds.bbci.co.uk/news/world/rss.xml	news
+News by region	World	The Guardian World	https://www.theguardian.com/world/rss	news
+News by region	World	Al Jazeera	https://www.aljazeera.com/xml/rss/all.xml	news
+News by region	World	NPR World	https://feeds.npr.org/1004/rss.xml	news
+News by region	World	UN News	https://news.un.org/feed/subscribe/en/news/all/rss.xml	news
+News by region	World	CNN International	http://rss.cnn.com/rss/edition_world.rss	news
+News by region	World	DW (Deutsche Welle)	https://rss.dw.com/rdf/rss-en-all	news
+News by region	World	France 24	https://www.france24.com/en/rss	news
+News by region	Europe	BBC Europe	https://feeds.bbci.co.uk/news/world/europe/rss.xml	news
+News by region	Europe	The Guardian Europe	https://www.theguardian.com/world/europe-news/rss	news
+News by region	Europe	Euronews	https://www.euronews.com/rss?level=theme&name=news	news
+News by region	Europe	Politico Europe	https://www.politico.eu/feed/	news
+News by region	United Kingdom	BBC UK	https://feeds.bbci.co.uk/news/uk/rss.xml	news
+News by region	United Kingdom	The Guardian UK	https://www.theguardian.com/uk-news/rss	news
+News by region	United Kingdom	Sky News	https://feeds.skynews.com/feeds/rss/home.xml	news
+News by region	USA	NPR News	https://feeds.npr.org/1001/rss.xml	news
+News by region	USA	The New York Times	https://rss.nytimes.com/services/xml/rss/nyt/HomePage.xml	news
+News by region	USA	CBS News	https://www.cbsnews.com/latest/rss/main	news
+News by region	USA	ABC News	https://abcnews.go.com/abcnews/topstories	news
+News by region	USA	Fox News	https://moxie.foxnews.com/google-publisher/latest.xml	news
+News by region	USA	PBS NewsHour	https://www.pbs.org/newshour/feeds/rss/headlines	news
+News by region	USA	BBC US & Canada	https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml	news
+News by region	Canada	CBC News	https://www.cbc.ca/webfeed/rss/rss-topstories	news
+News by region	Canada	Global News	https://globalnews.ca/feed/	news
+News by region	Latin America	BBC Latin America	https://feeds.bbci.co.uk/news/world/latin_america/rss.xml	news
+News by region	Latin America	MercoPress	https://en.mercopress.com/rss	news
+News by region	Japan	The Japan Times	https://www.japantimes.co.jp/feed/	news
+News by region	Japan	Nippon.com	https://www.nippon.com/en/feed/	news
+News by region	Japan	NHK (Japanese)	https://www3.nhk.or.jp/rss/news/cat0.xml	news
+News by region	Asia	BBC Asia	https://feeds.bbci.co.uk/news/world/asia/rss.xml	news
+News by region	Asia	South China Morning Post	https://www.scmp.com/rss/91/feed	news
+News by region	Asia	CNA (Singapore)	https://www.channelnewsasia.com/rssfeeds/8395986	news
+News by region	Asia	Yonhap (Korea)	https://en.yna.co.kr/RSS/news.xml	news
+News by region	Asia	Times of India	https://timesofindia.indiatimes.com/rssfeedstopstories.cms	news
+News by region	Asia	The Hindu	https://www.thehindu.com/news/national/feeder/default.rss	news
+News by region	Australia & NZ	ABC News Australia	https://www.abc.net.au/news/feed/51120/rss.xml	news
+News by region	Australia & NZ	The Guardian Australia	https://www.theguardian.com/australia-news/rss	news
+News by region	Australia & NZ	Sydney Morning Herald	https://www.smh.com.au/rss/feed.xml	news
+News by region	Australia & NZ	RNZ (New Zealand)	https://www.rnz.co.nz/rss/national.xml	news
+News by region	Middle East & Africa	BBC Middle East	https://feeds.bbci.co.uk/news/world/middle_east/rss.xml	news
+News by region	Middle East & Africa	BBC Africa	https://feeds.bbci.co.uk/news/world/africa/rss.xml	news
+News by region	Middle East & Africa	AllAfrica	https://allafrica.com/tools/headlines/rdf/latest/headlines.rdf	news
+News by region	Middle East & Africa	The Times of Israel	https://www.timesofisrael.com/feed/	news
+News by region	Germany	Tagesschau	https://www.tagesschau.de/xml/rss2	news
+News by region	Germany	Der Spiegel	https://www.spiegel.de/schlagzeilen/index.rss	news
+News by region	Germany	Die Zeit	https://newsfeed.zeit.de/index	news
+News by region	Germany	FAZ	https://www.faz.net/rss/aktuell/	news
+News by region	France	Le Monde	https://www.lemonde.fr/rss/une.xml	news
+News by region	France	France Info	https://www.francetvinfo.fr/titres.rss	news
+News by region	France	Le Figaro	https://www.lefigaro.fr/rss/figaro_actualites.xml	news
+News by region	Spain & Italy	El País	https://feeds.elpais.com/mrss-s/pages/ep/site/elpais.com/portada	news
+News by region	Spain & Italy	ANSA	https://www.ansa.it/sito/notizie/topnews/topnews_rss.xml	news
+News by region	Spain & Italy	Corriere della Sera	https://xml2.corriereobjects.it/rss/homepage.xml	news
+News by region	Netherlands & Nordics	NOS (Netherlands)	https://feeds.nos.nl/nosnieuwsalgemeen	news
+News by region	Netherlands & Nordics	Yle (Finland)	https://yle.fi/rss/uutiset/tuoreimmat	news
+News by region	Netherlands & Nordics	NRK (Norway)	https://www.nrk.no/toppsaker.rss	news
+News by region	Netherlands & Nordics	SVT (Sweden)	https://www.svt.se/nyheter/rss.xml	news
+News by region	Central & Eastern Europe	Notes from Poland	https://notesfrompoland.com/feed/	news
+News by region	Central & Eastern Europe	Ukrainska Pravda	https://www.pravda.com.ua/eng/rss/	news
+News by region	Central & Eastern Europe	Balkan Insight	https://balkaninsight.com/feed/	news
+News by region	Hungary	444	https://444.hu/feed	news
+News by region	Hungary	Telex	https://telex.hu/rss	news
+News by region	Hungary	HVG	https://hvg.hu/rss	news
+News by region	Hungary	24.hu	https://24.hu/feed/	news
+News by region	Hungary	Index	https://index.hu/24ora/rss/	news
+News by topic	Politics	Politico	https://rss.politico.com/politics-news.xml	news
+News by topic	Politics	The Hill	https://thehill.com/feed/	news
+News by topic	Politics	BBC Politics	https://feeds.bbci.co.uk/news/politics/rss.xml	news
+News by topic	Politics	The Guardian Politics	https://www.theguardian.com/politics/rss	news
+News by topic	Business	BBC Business	https://feeds.bbci.co.uk/news/business/rss.xml	business
+News by topic	Business	CNBC	https://www.cnbc.com/id/100003114/device/rss/rss.html	business
+News by topic	Business	MarketWatch	https://feeds.content.dowjones.io/public/rss/mw_topstories	business
+News by topic	Business	The Economist	https://www.economist.com/latest/rss.xml	business
+News by topic	Business	Financial Times	https://www.ft.com/rss/home	business
+News by topic	Science	BBC Science	https://feeds.bbci.co.uk/news/science_and_environment/rss.xml	science
+News by topic	Science	ScienceDaily	https://www.sciencedaily.com/rss/all.xml	science
+News by topic	Science	New Scientist	https://www.newscientist.com/feed/home/	science
+News by topic	Science	Quanta Magazine	https://api.quantamagazine.org/feed/	science
+News by topic	Science	Nature	https://www.nature.com/nature.rss	science
+News by topic	Science	Phys.org	https://phys.org/rss-feed/	science
+News by topic	Science	NASA	https://www.nasa.gov/news-release/feed/	science
+News by topic	Health	BBC Health	https://feeds.bbci.co.uk/news/health/rss.xml	science
+News by topic	Health	STAT	https://www.statnews.com/feed/	science
+News by topic	Culture & arts	BBC Entertainment & Arts	https://feeds.bbci.co.uk/news/entertainment_and_arts/rss.xml	culture
+News by topic	Culture & arts	The Guardian Books	https://www.theguardian.com/books/rss	culture
+News by topic	Culture & arts	Atlas Obscura	https://www.atlasobscura.com/feeds/latest	culture
+News by topic	Culture & arts	Smithsonian Magazine	https://www.smithsonianmag.com/rss/latest_articles/	culture
+News by topic	Film, TV & music	Variety	https://variety.com/feed/	culture
+News by topic	Film, TV & music	The Hollywood Reporter	https://www.hollywoodreporter.com/feed/	culture
+News by topic	Film, TV & music	Rolling Stone	https://www.rollingstone.com/feed/	culture
+News by topic	Film, TV & music	Pitchfork	https://pitchfork.com/feed/feed-news/rss	culture
+News by topic	Fashion	Vogue	https://www.vogue.com/feed/rss	culture
+News by topic	Fashion	GQ	https://www.gq.com/feed/rss	culture
+News by topic	Fashion	Fashionista	https://fashionista.com/.rss/full/	culture
+News by topic	Fashion	WWD	https://wwd.com/feed/	culture
+News by topic	Fashion	Hypebeast	https://hypebeast.com/feed	culture
+News by topic	Fashion	The Guardian Fashion	https://www.theguardian.com/fashion/rss	culture
+News by topic	Food	Bon Appétit	https://www.bonappetit.com/feed/rss	culture
+News by topic	Food	The Guardian Food	https://www.theguardian.com/food/rss	culture
+Tech	General	Ars Technica	https://feeds.arstechnica.com/arstechnica/index	tech
+Tech	General	The Verge	https://www.theverge.com/rss/tech/index.xml	tech
+Tech	General	Engadget	https://www.engadget.com/rss.xml	tech
+Tech	General	Wired	https://www.wired.com/feed/rss	tech
+Tech	General	TechCrunch	https://techcrunch.com/feed/	tech
+Tech	General	The Register	https://www.theregister.com/headlines.atom	tech
+Tech	General	Heise (German)	https://www.heise.de/rss/heise-atom.xml	tech
+Tech	Devices	Liliputing	https://liliputing.com/feed/	tech
+Tech	Devices	Android Police	https://www.androidpolice.com/feed/	tech
+Tech	Devices	XDA	https://www.xda-developers.com/feed/	tech
+Tech	Devices	9to5Google	https://9to5google.com/feed/	tech
+Tech	Devices	9to5Mac	https://9to5mac.com/feed/	tech
+Tech	Devices	MacRumors	https://feeds.macrumors.com/MacRumors-All	tech
+Tech	Devices	Tom's Hardware	https://www.tomshardware.com/feeds/all	tech
+Tech	Programming & open source	Hacker News	https://hnrss.org/frontpage	tech
+Tech	Programming & open source	Lobsters	https://lobste.rs/rss	tech
+Tech	Programming & open source	Slashdot	https://rss.slashdot.org/Slashdot/slashdotMain	tech
+Tech	Programming & open source	LWN	https://lwn.net/headlines/rss	tech
+Tech	Programming & open source	Phoronix	https://www.phoronix.com/rss.php	tech
+Tech	Programming & open source	OMG! Ubuntu	https://www.omgubuntu.co.uk/feed	tech
+Tech	Programming & open source	Hackaday	https://hackaday.com/blog/feed/	tech
+Tech	Hungarian	HUP	https://hup.hu/node/feed	tech
+Tech	Hungarian	Mobilarena	https://mobilarena.hu/hirfolyam/anyagok/rss.xml	tech
+Tech	Hungarian	HWSW	https://www.hwsw.hu/xml/latest_news_rss.xml	tech
+Gaming	News	IGN	https://feeds.feedburner.com/ign/all	gaming
+Gaming	News	GameSpot	https://www.gamespot.com/feeds/mashup/	gaming
+Gaming	News	Eurogamer	https://www.eurogamer.net/feed	gaming
+Gaming	News	PC Gamer	https://www.pcgamer.com/rss/	gaming
+Gaming	News	Rock Paper Shotgun	https://www.rockpapershotgun.com/feed	gaming
+Gaming	News	VGC	https://www.videogameschronicle.com/feed/	gaming
+Gaming	News	Polygon	https://www.polygon.com/rss/index.xml	gaming
+Gaming	News	Destructoid	https://www.destructoid.com/feed/	gaming
+Gaming	Platforms	Nintendo Life	https://www.nintendolife.com/feeds/latest	gaming
+Gaming	Platforms	Push Square (PlayStation)	https://www.pushsquare.com/feeds/latest	gaming
+Gaming	Platforms	Pure Xbox	https://www.purexbox.com/feeds/latest	gaming
+Gaming	Platforms	GamingOnLinux	https://www.gamingonlinux.com/article_rss.php	gaming
+Sports	General	BBC Sport	https://feeds.bbci.co.uk/sport/rss.xml	sports
+Sports	General	ESPN	https://www.espn.com/espn/rss/news	sports
+Sports	General	The Guardian Sport	https://www.theguardian.com/uk/sport/rss	sports
+Sports	General	Sky Sports	https://www.skysports.com/rss/12040	sports
+Sports	Football (soccer)	BBC Football	https://feeds.bbci.co.uk/sport/football/rss.xml	sports
+Sports	Football (soccer)	The Guardian Football	https://www.theguardian.com/football/rss	sports
+Sports	Football (soccer)	ESPN FC	https://www.espn.com/espn/rss/soccer/news	sports
+Sports	US sports	ESPN NFL	https://www.espn.com/espn/rss/nfl/news	sports
+Sports	US sports	ESPN NBA	https://www.espn.com/espn/rss/nba/news	sports
+Sports	US sports	ESPN MLB	https://www.espn.com/espn/rss/mlb/news	sports
+Sports	US sports	ESPN NHL	https://www.espn.com/espn/rss/nhl/news	sports
+Sports	Motorsport	BBC Formula 1	https://feeds.bbci.co.uk/sport/formula1/rss.xml	sports
+Sports	Motorsport	Autosport F1	https://www.autosport.com/rss/feed/f1	sports
+Sports	Motorsport	Motorsport.com	https://www.motorsport.com/rss/all/news/	sports
+Sports	More sports	BBC Tennis	https://feeds.bbci.co.uk/sport/tennis/rss.xml	sports
+Sports	More sports	BBC Cricket	https://feeds.bbci.co.uk/sport/cricket/rss.xml	sports
+Sports	More sports	BBC Rugby Union	https://feeds.bbci.co.uk/sport/rugby-union/rss.xml	sports
+Sports	More sports	Cyclingnews	https://www.cyclingnews.com/rss/	sports
+Sports	More sports	BBC Golf	https://feeds.bbci.co.uk/sport/golf/rss.xml	sports
+Sports	More sports	BBC Athletics	https://feeds.bbci.co.uk/sport/athletics/rss.xml	sports
+Comics	Webcomics	xkcd	https://xkcd.com/rss.xml	comics
+Comics	Webcomics	SMBC	https://www.smbc-comics.com/comic/rss	comics
+Comics	Webcomics	The Oatmeal	https://feeds.feedburner.com/oatmealfeed	comics
+Comics	Webcomics	Toonhole	https://toonhole.com/feed/	comics
+Comics	Webcomics	WuMo	https://wumo.com/wumo?view=rss	comics
+Comics	Webcomics	Dinosaur Comics	https://www.qwantz.com/rssfeed.php	comics
+Comics	Webcomics	Poorly Drawn Lines	https://poorlydrawnlines.com/feed/	comics
+Comics	Webcomics	Penny Arcade	https://www.penny-arcade.com/feed	comics
+Comics	Webcomics	Questionable Content	https://www.questionablecontent.net/QCRSS.xml	comics
+Comics	Webcomics	PHD Comics	https://phdcomics.com/gradfeed.php	comics
+Comics	Webcomics	Existential Comics	https://existentialcomics.com/rss.xml	comics
+Comics	Webcomics	Loading Artist	https://loadingartist.com/feed/	comics
+Comics	Webcomics	Wondermark	https://feeds.feedburner.com/wondermark	comics
+Comics	Webcomics	False Knees	https://falseknees.com/rss.xml	comics
+Comics	Webcomics	Buttersafe	https://www.buttersafe.com/feed/	comics
+Comics	Webcomics	Perry Bible Fellowship	https://pbfcomics.com/feed/	comics
+Comics	Webcomics	Cat and Girl	https://catandgirl.com/feed/	comics
+Comics	Webcomics	Gunnerkrigg Court	https://www.gunnerkrigg.com/rss.xml	comics
+Comics	Webcomics	The Order of the Stick	https://www.giantitp.com/comics/oots.rss	comics
+Comics	Newspaper strips	Calvin and Hobbes	https://comiccaster.xyz/rss/calvinandhobbes	comics
+Comics	Newspaper strips	Garfield	https://comiccaster.xyz/rss/garfield	comics
+Comics	Newspaper strips	Peanuts	https://comiccaster.xyz/rss/peanuts	comics
+Comics	Newspaper strips	Pearls Before Swine	https://comiccaster.xyz/rss/pearlsbeforeswine	comics
+Comics	Newspaper strips	Non Sequitur	https://comiccaster.xyz/rss/nonsequitur	comics
+Comics	Newspaper strips	Doonesbury	https://comiccaster.xyz/rss/doonesbury	comics
+Comics	Newspaper strips	Sarah's Scribbles	https://comiccaster.xyz/rss/sarahs-scribbles	comics
+Comics	Newspaper strips	FoxTrot	https://comiccaster.xyz/rss/foxtrot	comics
+Comics	Newspaper strips	Bloom County	https://comiccaster.xyz/rss/bloom-county	comics
+Comics	Newspaper strips	Off the Mark	https://comiccaster.xyz/rss/offthemark	comics
+Comics	Newspaper strips	The Argyle Sweater	https://comiccaster.xyz/rss/theargylesweater	comics
+Comics	Newspaper strips	Frazz	https://comiccaster.xyz/rss/frazz	comics
+Comics	Newspaper strips	Lio	https://comiccaster.xyz/rss/lio	comics
+Comics	Newspaper strips	Crabgrass	https://comiccaster.xyz/rss/crabgrass	comics
+Weather	Europe	London	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2643743	weather
+Weather	Europe	Paris	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2988507	weather
+Weather	Europe	Berlin	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2950159	weather
+Weather	Europe	Madrid	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3117735	weather
+Weather	Europe	Rome	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3169070	weather
+Weather	Europe	Amsterdam	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2759794	weather
+Weather	Europe	Brussels	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2800866	weather
+Weather	Europe	Vienna	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2761369	weather
+Weather	Europe	Budapest	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3054643	weather
+Weather	Europe	Prague	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3067696	weather
+Weather	Europe	Warsaw	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/756135	weather
+Weather	Europe	Stockholm	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2673730	weather
+Weather	Europe	Oslo	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3143244	weather
+Weather	Europe	Copenhagen	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2618425	weather
+Weather	Europe	Helsinki	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/658225	weather
+Weather	Europe	Dublin	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2964574	weather
+Weather	Europe	Lisbon	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2267057	weather
+Weather	Europe	Athens	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/264371	weather
+Weather	Europe	Istanbul	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/745044	weather
+Weather	Europe	Bucharest	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/683506	weather
+Weather	Europe	Kyiv	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/703448	weather
+Weather	North America	New York	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/5128581	weather
+Weather	North America	Los Angeles	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/5368361	weather
+Weather	North America	Chicago	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/4887398	weather
+Weather	North America	Houston	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/4699066	weather
+Weather	North America	San Francisco	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/5391959	weather
+Weather	North America	Seattle	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/5809844	weather
+Weather	North America	Miami	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/4164138	weather
+Weather	North America	Washington, D.C.	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/4140963	weather
+Weather	North America	Boston	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/4930956	weather
+Weather	North America	Toronto	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/6167865	weather
+Weather	North America	Vancouver	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/6173331	weather
+Weather	North America	Montreal	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/6077243	weather
+Weather	North America	Mexico City	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3530597	weather
+Weather	Asia & Pacific	Tokyo	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1850147	weather
+Weather	Asia & Pacific	Osaka	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1853909	weather
+Weather	Asia & Pacific	Seoul	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1835848	weather
+Weather	Asia & Pacific	Beijing	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1816670	weather
+Weather	Asia & Pacific	Shanghai	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1796236	weather
+Weather	Asia & Pacific	Hong Kong	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1819729	weather
+Weather	Asia & Pacific	Singapore	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1880252	weather
+Weather	Asia & Pacific	Bangkok	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1609350	weather
+Weather	Asia & Pacific	New Delhi	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1261481	weather
+Weather	Asia & Pacific	Mumbai	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/1275339	weather
+Weather	Asia & Pacific	Sydney	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2147714	weather
+Weather	Asia & Pacific	Melbourne	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2158177	weather
+Weather	Asia & Pacific	Auckland	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2193733	weather
+Weather	Middle East, Africa & South America	Dubai	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/292223	weather
+Weather	Middle East, Africa & South America	Cairo	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/360630	weather
+Weather	Middle East, Africa & South America	Johannesburg	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/993800	weather
+Weather	Middle East, Africa & South America	Lagos	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2332459	weather
+Weather	Middle East, Africa & South America	Nairobi	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/184745	weather
+Weather	Middle East, Africa & South America	São Paulo	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3448439	weather
+Weather	Middle East, Africa & South America	Rio de Janeiro	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3451190	weather
+Weather	Middle East, Africa & South America	Buenos Aires	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3435910	weather
+Weather	Middle East, Africa & South America	Lima	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3936456	weather
+Weather	Middle East, Africa & South America	Bogotá	https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/3688689	weather
+Reddit	Popular	r/worldnews	https://openrss.org/feed/www.reddit.com/r/worldnews	reddit
+Reddit	Popular	r/news	https://openrss.org/feed/www.reddit.com/r/news	reddit
+Reddit	Popular	r/europe	https://openrss.org/feed/www.reddit.com/r/europe	reddit
+Reddit	Popular	r/technology	https://openrss.org/feed/www.reddit.com/r/technology	reddit
+Reddit	Popular	r/science	https://openrss.org/feed/www.reddit.com/r/science	reddit
+Reddit	Popular	r/space	https://openrss.org/feed/www.reddit.com/r/space	reddit
+Reddit	Popular	r/gaming	https://openrss.org/feed/www.reddit.com/r/gaming	reddit
+Reddit	Popular	r/books	https://openrss.org/feed/www.reddit.com/r/books	reddit
+Reddit	Popular	r/movies	https://openrss.org/feed/www.reddit.com/r/movies	reddit
+Reddit	Popular	r/programming	https://openrss.org/feed/www.reddit.com/r/programming	reddit
+Reddit	Popular	r/todayilearned	https://openrss.org/feed/www.reddit.com/r/todayilearned	reddit

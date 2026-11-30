@@ -1,0 +1,19 @@
+{
+  "app_id": "inknews",
+  "display_name": "Ink News",
+  "version": "1.0.0",
+  "author": "Ink News contributors",
+  "description": "RSS / Atom reader: news cards with pictures, a catalog of ~250 feeds, categories, filters, favourites, pins, archive, comic zoom, and a clock + weather + news lock screen.",
+  "entry": "index.lua",
+  "api": "2.26",
+  "permissions": [
+    "net"
+  ],
+  "lockscreen": {
+    "enabled": true,
+    "entry": "lockscreen.lua",
+    "interval_sec": 60,
+    "net": true,
+    "net_interval_sec": 1800
+  }
+}

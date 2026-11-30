@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "url": "https://weather-broker-cdn.api.bbci.co.uk/en/forecast/rss/3day/2643743" },
+  "match": "exact",
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "application/rss+xml" },
+    "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\"><channel><title>BBC Weather - Forecast for London, GB</title><link>https://www.bbc.co.uk/weather/2643743</link><item><title>Today: Light Rain, Minimum Temperature: 6°C (43°F) Maximum Temperature: 10°C (50°F)</title><link>https://www.bbc.co.uk/weather/2643743?day=0</link><description>Maximum Temperature: 10°C (50°F), Minimum Temperature: 6°C (43°F), Wind Direction: South Westerly, Wind Speed: 14mph, Visibility: Good, Pressure: 1008mb, Humidity: 86%, UV Risk: 1, Pollution: Low, Sunrise: 07:41 GMT, Sunset: 15:55 GMT</description><pubDate>Sun, 29 Nov 2026 06:00:00 GMT</pubDate><guid isPermaLink=\"false\">https://www.bbc.co.uk/weather/2643743-0-2026-11-29T06:00:00.000+0000</guid></item><item><title>Monday: Sunny Intervals, Minimum Temperature: 4°C (39°F) Maximum Temperature: 9°C (48°F)</title><link>https://www.bbc.co.uk/weather/2643743?day=1</link><description>Maximum Temperature: 9°C (48°F), Minimum Temperature: 4°C (39°F), Wind Direction: Westerly, Wind Speed: 9mph, Visibility: Very Good, Humidity: 78%</description><pubDate>Sun, 29 Nov 2026 06:00:00 GMT</pubDate><guid isPermaLink=\"false\">https://www.bbc.co.uk/weather/2643743-1-2026-11-29T06:00:00.000+0000</guid></item></channel></rss>"
+  }
+}

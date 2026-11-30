@@ -1,0 +1,10 @@
+# build output and local tools (build.py recreates them)
+dist/
+.venv/
+.packer/
+__pycache__/
+.pytest_cache/
+
+# never commit keys or emulator state
+secrets.json
+.emu/

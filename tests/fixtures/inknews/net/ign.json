@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "url": "https://feeds.feedburner.com/ign/all" },
+  "match": "exact",
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "text/xml" },
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss version=\"2.0\"><channel><title>IGN All</title><link>https://www.ign.com</link><description>An empty feed for the offline tests.</description></channel></rss>"
+  }
+}

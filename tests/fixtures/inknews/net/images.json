@@ -1,0 +1,5 @@
+{
+  "request": { "method": "GET", "url": "https://images.weserv.nl/" },
+  "match": "prefix",
+  "response": { "status": 404, "headers": {}, "body": "not in fixtures" }
+}

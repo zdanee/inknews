@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "url": "https://api.open-meteo.com/v1/forecast" },
+  "match": "prefix",
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "application/json" },
+    "body": "{\"latitude\":47.5,\"longitude\":19.04,\"current\":{\"time\":\"2026-11-29T09:00\",\"temperature_2m\":6.8,\"weather_code\":61,\"wind_speed_10m\":12.4},\"daily\":{\"time\":[\"2026-11-29\"],\"temperature_2m_max\":[9.1],\"temperature_2m_min\":[2.6]}}"
+  }
+}

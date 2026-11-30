@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "url": "https://geocoding-api.open-meteo.com/v1/search" },
+  "match": "prefix",
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "application/json" },
+    "body": "{\"results\":[{\"name\":\"Budapest\",\"latitude\":47.49835,\"longitude\":19.04045,\"country_code\":\"HU\",\"admin1\":\"Budapest\"},{\"name\":\"Budapest\",\"latitude\":33.69,\"longitude\":-84.07,\"country_code\":\"US\",\"admin1\":\"Georgia\"}]}"
+  }
+}

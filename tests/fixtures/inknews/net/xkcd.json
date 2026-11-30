@@ -1,0 +1,9 @@
+{
+  "request": { "method": "GET", "url": "https://xkcd.com/rss.xml" },
+  "match": "exact",
+  "response": {
+    "status": 200,
+    "headers": { "content-type": "text/xml" },
+    "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<rss version=\"2.0\"><channel><title>xkcd.com</title><link>https://xkcd.com/</link><description>xkcd.com: A webcomic of romance and math humor.</description><language>en</language><item><title>Sample Comic</title><link>https://xkcd.com/3200/</link><description>&lt;img src=\"https://imgs.xkcd.com/comics/sample_comic.png\" title=\"The alt text is where the real joke lives, as always.\" alt=\"The alt text is where the real joke lives, as always.\" /&gt;</description><pubDate>Fri, 27 Nov 2026 05:00:00 -0000</pubDate><guid>https://xkcd.com/3200/</guid></item><item><title>Another Comic</title><link>https://xkcd.com/3199/</link><description>&lt;img src=\"https://imgs.xkcd.com/comics/another_comic.png\" title=\"Second alt text.\" alt=\"Second alt text.\" /&gt;</description><pubDate>Wed, 25 Nov 2026 05:00:00 -0000</pubDate><guid>https://xkcd.com/3199/</guid></item></channel></rss>"
+  }
+}

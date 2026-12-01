@@ -36,6 +36,15 @@ are the sample data of the tests; the comic is [xkcd](https://xkcd.com) by Randa
 | <img src="docs/landscape-menu.png" width="360"><br>Menu | <img src="docs/landscape-settings.png" width="360"><br>Settings |
 | <img src="docs/landscape-add-feed.png" width="360"><br>Adding a feed | <img src="docs/landscape-catalog.png" width="360"><br>The feed catalog |
 
+### X4 Classic (buttons only)
+
+Without a touchscreen the bottom bar becomes a legend of the four buttons.
+
+| | | |
+|:-:|:-:|:-:|
+| <img src="docs/classic-news.png" width="220"><br>News cards: the selected one is framed | <img src="docs/classic-article.png" width="220"><br>Reading an article | <img src="docs/classic-article-menu.png" width="220"><br>Back: the article's menu |
+| <img src="docs/classic-menu.png" width="220"><br>Back: the list's menu | <img src="docs/classic-settings.png" width="220"><br>Settings | <img src="docs/classic-controls.png" width="220"><br>Controls and button order |
+
 ## Features
 
 - **News cards**: two or three short ones per screen, or one with its picture. Each card shows its

@@ -81,9 +81,18 @@ local function sread(name)
   local ok, s = pcall(function() return ctx.storage:read(name) end)
   return (ok and type(s) == 'string') and s or nil
 end
+-- a write that fails (the 512-file quota is full: a new file cannot be made) frees cached
+-- pictures and article texts (PIC.make_room) and is tried once more
 local function swrite(name, s)
-  local ok, r, e = pcall(function() return ctx.storage:write(name, s) end)
-  if not ok or (r == nil and e) then log('write ' .. name .. ': ' .. tostring(ok and e or r)) end
+  local function try()
+    local ok, r, e = pcall(function() return ctx.storage:write(name, s) end)
+    if not ok or (r == nil and e) then return false, tostring(ok and e or r) end
+    return true
+  end
+  local ok, err = try()
+  if not ok and PIC.make_room and PIC.make_room(true) then ok, err = try() end
+  if not ok then log('write ' .. name .. ': ' .. err) end
+  return ok
 end
 local function sremove(name) pcall(function() ctx.storage:remove(name) end) end
 local function jdec(s)
@@ -96,7 +105,7 @@ local function jenc(v)
   return ok and s or nil
 end
 local function jload(name) local v = jdec(sread(name)); return type(v) == 'table' and v or nil end
-local function jsave(name, v) local s = jenc(v); if s then swrite(name, s) end end
+local function jsave(name, v) local s = jenc(v); return s ~= nil and swrite(name, s) end
 
 local function clock()
   local ok, t = pcall(function() return ctx.clock:now() end)
@@ -469,8 +478,9 @@ local function default_cfg()
   local c = { sources = {}, refresh = 60, lock_cats = { news = true, comics = false, weather = true, custom = false },
     lock_every = 15, cache_n = 20, pin_n = 50, images = true, screen = 'portrait', order = 'mix', font = 'system',
     offline = 'all', refresh_chg = 0, retry = 60, retry_chg = true, times = {}, controls = 'auto', key_order = 'back-ok-nav',
-    clock = { style = 'segments', size = 'L', date_size = 'large', date_bold = false },
-    weather = { on = false, unit = 'C' } }
+    clock = { style = 'segments', size = 'L', date_size = 'large', date_bold = false, effect = 'solid',
+      pos = 'center', date_pos = 'below', date_font = 'clock' },
+    weather = { on = false, unit = 'C', view = 'text', hours = 24, gpos = 'above' } }
   for _, k in ipairs(DEFAULT_SOURCES) do
     local s = SUGGEST[k]
     c.sources[#c.sources + 1] = { id = hash(s.url), url = s.url, title = s.title, cat = s.cat }
@@ -511,7 +521,8 @@ local function snippets_for_lock()
   end
   local w = cfg.weather
   jsave('lock.json', { every = cfg.lock_every, items = out, clock = cfg.clock,
-    weather = { on = w.on == true, name = w.name, lat = w.lat, lon = w.lon, unit = w.unit } })
+    weather = { on = w.on == true, name = w.name, lat = w.lat, lon = w.lon, unit = w.unit, view = w.view, hours = w.hours,
+      gpos = w.gpos } })
 end
 
 local function rebuild()
@@ -801,6 +812,7 @@ local function prune()
   for id in pairs(flags.read) do if not keep[id] then flags.read[id] = nil end end
   for id in pairs(flags.arch) do if not keep[id] then flags.arch[id] = nil end end
   save_flags()
+  PIC.make_room()           -- under the file quota, with room left for weather.json and the rest
 end
 
 local function store_feed(s, feed)
@@ -885,8 +897,8 @@ end
 -- also updates on its own while the reader is locked
 local function weather_url(w)
   local u = string.format('https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f', w.lat, w.lon)
-    .. '&current=temperature_2m,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min'
-    .. '&timezone=auto&forecast_days=1'
+    .. '&current=temperature_2m,weather_code,wind_speed_10m&hourly=temperature_2m,precipitation,snowfall'
+    .. '&daily=temperature_2m_max,temperature_2m_min,sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=3'
   if w.unit == 'F' then u = u .. '&temperature_unit=fahrenheit&wind_speed_unit=mph' end
   return u
 end
@@ -894,22 +906,55 @@ end
 local function fetch_weather(done)
   local w = cfg.weather
   if not (w.on and tonumber(w.lat) and tonumber(w.lon)) then if done then done() end; return end
-  net_get(weather_url(w), function(res)
+  net_get(weather_url(w), function(res)          -- ahead of the queue: not behind every feed and picture
     local d = (not bad(res)) and jdec(res.body)
     if type(d) == 'table' and type(d.current) == 'table' then
+      -- the same record as lockscreen.lua's fetch_weather (hs, ht, hp, hn, sr, ss: the meteogram)
       local daily = type(d.daily) == 'table' and d.daily or {}
+      local hourly = type(d.hourly) == 'table' and d.hourly or {}
       local function first(a) return type(a) == 'table' and tonumber(a[1]) or nil end
-      jsave('weather.json', { place = w.name, t = tonumber(d.current.temperature_2m), code = tonumber(d.current.weather_code),
+      local function nums(a, n)
+        local o = {}
+        if type(a) == 'table' then for k = 1, math.min(#a, n) do o[k] = tonumber(a[k]) or 0 end end
+        return o
+      end
+      PIC.weather_err = nil
+      local saved_ok = jsave('weather.json', { place = w.name, t = tonumber(d.current.temperature_2m), code = tonumber(d.current.weather_code),
         wind = tonumber(d.current.wind_speed_10m), hi = first(daily.temperature_2m_max), lo = first(daily.temperature_2m_min),
-        unit = w.unit, at = now() })
+        unit = w.unit, at = now(), hs = first(hourly.time), ht = nums(hourly.temperature_2m, 80),
+        hp = nums(hourly.precipitation, 80), hn = nums(hourly.snowfall, 80), sr = nums(daily.sunrise, 8), ss = nums(daily.sunset, 8) })
+      if not saved_ok then PIC.weather_err = 'could not be saved (storage full)' end
     else
       log('weather: ' .. tostring(bad(res) or 'bad answer'))
+      PIC.weather_err = tostring(bad(res) or 'bad answer')
     end
     if done then done() end
+  end, nil, true)
+end
+
+local function refresh_all() fetch_weather(); refresh_sources(cfg.sources) end
+
+-- the menu's "Refresh weather": only the forecast, not the feeds
+function PIC.weather_set() local w = cfg.weather; return w.on and tonumber(w.lat) and tonumber(w.lon) and true or false end
+function PIC.refresh_weather()
+  if not PIC.weather_set() then toast('Weather: choose a place in Settings'); return end
+  PIC.weather_err = nil
+  toast('Refreshing the weather\226\128\166')
+  fetch_weather(function()
+    toast(PIC.weather_err and ('Weather: ' .. PIC.weather_err) or 'Weather updated')
+    refresh()
   end)
 end
 
-local function refresh_all() refresh_sources(cfg.sources); fetch_weather() end
+-- the weather on its own when the saved forecast is missing, old (25 min, as lockscreen.lua), for
+-- another place or unit, or has no hours for the meteogram: the feeds may not be due for hours
+function PIC.weather_due()
+  local w = cfg.weather
+  if not (w.on and tonumber(w.lat) and tonumber(w.lon)) then return false end
+  local wj = jload('weather.json')
+  return not (type(wj) == 'table' and wj.place == w.name and wj.unit == w.unit and now() - (tonumber(wj.at) or 0) < 1500
+    and (w.view ~= 'graph' or tonumber(wj.hs) ~= nil))
+end
 
 -- Automatic refreshes: every cfg.refresh minutes on battery, every cfg.refresh_chg minutes on a
 -- charger (0 = as on battery); 0 = by hand only. A missed refresh (st.missed) is tried again
@@ -994,6 +1039,57 @@ end
 local imgstate = {}          -- [id] = 'loading' | 'ok' | 'fail'
 local decoded = {}           -- [id] = image handle
 PIC.dim = {}                 -- [id] = { w, h } of the decoded picture (kept after release)
+
+-- The reader's storage takes at most 512 files (ctx.storage:usage().max_files). Pictures and
+-- article texts are a cache: they may take all but PIC.FILE_SPARE of them, the rest is kept for
+-- settings, feeds, flags, lock.json and the lock screen's weather.json. Over the limit (or when a
+-- write failed: force) the oldest items' files go first, full-size copies before card pictures
+-- before texts; favourites and pins are kept. A removed picture is downloaded again when shown,
+-- a removed text falls back to the feed's summary. True when files were removed.
+PIC.FILE_SPARE = 40
+function PIC.file_limit()
+  local ok, u = pcall(function() return ctx.storage:usage() end)
+  local m = ok and type(u) == 'table' and tonumber(u.max_files) or 512
+  return m - PIC.FILE_SPARE
+end
+function PIC.make_room(force)
+  local ok, list = pcall(function() return ctx.storage:list() end)
+  if not ok or type(list) ~= 'table' then return false end
+  local limit = PIC.file_limit()
+  if #list <= limit and not force then return false end
+  local goal = math.min(#list, limit) - 16       -- some room, so not every new file evicts one
+  extend()
+  local cand = {}
+  for _, e in ipairs(list) do
+    local name = type(e) == 'table' and e.name or e
+    if type(name) == 'string' then
+      local id, rank = name:match('^b%-(%x+)%.txt$'), 3
+      if not id then id = name:match('^i%-(%x+)%.jpg$'); rank = 2 end
+      if not id then id = name:match('^i%-(%x+)%-[whsm]%d*%.jpg$'); rank = 1 end
+      if id and not (flags.fav[id] or flags.pin[id]) then
+        local it = by_id[id]
+        cand[#cand + 1] = { name = name, id = id, d = it and (it.d or 0) or -1, rank = rank }
+      end
+    end
+  end
+  table.sort(cand, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.rank < b.rank end)
+  local n, removed = #list, false
+  for _, c in ipairs(cand) do
+    if n <= goal then break end
+    sremove(c.name)
+    n, removed = n - 1, true
+    if c.rank == 2 then
+      imgstate[c.id] = nil
+      if decoded[c.id] then pcall(function() decoded[c.id]:release() end); decoded[c.id] = nil end
+    elseif c.rank == 1 and PIC.zstate then
+      local key = c.id .. '-m'
+      PIC.zstate[key] = nil
+      if PIC.zdec[key] then pcall(function() PIC.zdec[key]:release() end); PIC.zdec[key] = nil end
+    end
+  end
+  if removed then log('storage: freed ' .. (#list - n) .. ' cached files') end
+  return removed
+end
 -- Pictures come as compressed greyscale JPEGs (the only format the reader decodes; the screen is
 -- black and white anyway), made to size by a resizer, by the first route that works:
 --   ws    images.weserv.nl from the original: greyscale, quality q
@@ -1181,8 +1277,18 @@ PIC.OFFLINE_SUB = { off = 'pictures load when they are shown', cards = 'card pic
 function PIC.prefetch()
   if not cfg.images or cfg.offline == 'off' then return end
   extend()
+  -- newest first, as far as the file quota goes (PIC.make_room): older ones load when shown
+  local okl, list = pcall(function() return ctx.storage:list() end)
+  local free = PIC.file_limit() - 16 - ((okl and type(list) == 'table') and #list or 0)
+  local function missing(name)
+    local okx, ex = pcall(function() return ctx.storage:exists(name) end)
+    return not (okx and ex)
+  end
   for _, it in ipairs(items) do
     if has_pic(it) then
+      free = free - (missing('i-' .. it.id .. '.jpg') and 1 or 0)
+        - ((cfg.offline == 'all' and missing('i-' .. it.id .. '-m.jpg')) and 1 or 0)
+      if free < 0 then break end
       if imgstate[it.id] == 'fail' then imgstate[it.id] = nil end          -- another try
       if PIC.zstate[it.id .. '-m'] == 'fail' then PIC.zstate[it.id .. '-m'] = nil end
       want_img(it)
@@ -2145,7 +2251,7 @@ local function source_menu(s)
       end },
     { label = 'Rename', on = function()
         close_modal()
-        pcall(function() ctx.input:text({ title = 'Source name', text = s.title }, function(c, t)
+        pcall(function() PIC.ask_text({ title = 'Source name', text = s.title }, function(c, t)
           if t and t:match('%S') then s.title = one_line(clean(t), 40); s.auto = nil; save_cfg(); refresh() end
         end) end)
       end },
@@ -2226,7 +2332,7 @@ local function suggestions() goto_mode('catalog') end
 
 local function ask_url()
   pcall(function()
-    ctx.input:text({ title = 'Feed address (RSS or Atom)', text = 'https://' }, function(c, t)
+    PIC.ask_text({ title = 'Feed address (RSS or Atom)', text = 'https://' }, function(c, t)
       if not t or not t:match('%S') or t == 'https://' then return end
       pick('Category for this feed', cat_options(), 'custom', function(cat) add_source(t, cat); refresh() end)
     end)
@@ -2235,6 +2341,28 @@ end
 
 local CLOCK_STYLES = { { 'segments', 'Bold segments' }, { 'thin', 'Thin segments' }, { 'rounded', 'Rounded segments' },
   { 'outline', 'Outline segments' }, { 'stroke', 'Pen strokes' }, { 'pen_thin', 'Thin pen strokes' } }
+-- outline fonts for the lock screen clock: data/clockfont_<id>.txt, made by tools/make_clockfonts.py
+-- (same ids and labels); only those in the package are offered
+-- (one table: the main chunk is at Lua's limit of 200 locals)
+local CLK = {}
+CLK.FONTS = { { 'playfair', 'Serif: Playfair Display' }, { 'abril', 'Serif, heavy: Abril Fatface' },
+  { 'cinzel', 'Roman capitals: Cinzel' }, { 'montserrat', 'Sans: Montserrat' }, { 'bebas', 'Sans, condensed: Bebas Neue' },
+  { 'josefin', 'Sans, geometric: Josefin Sans' }, { 'bangers', 'Comic: Bangers' }, { 'comicneue', 'Comic, handwritten: Comic Neue' },
+  { 'shrikhand', 'Pop art: Shrikhand' }, { 'bungee', 'Pop art, sign: Bungee' }, { 'monoton', 'Retro neon: Monoton' },
+  { 'lobster', 'Script: Lobster' }, { 'pacifico', 'Script, surf: Pacifico' }, { 'fraktur', 'Blackletter: UnifrakturMaguntia' },
+  { 'orbitron', 'Sci-fi: Orbitron' } }
+for _, f in ipairs(CLK.FONTS) do
+  local ok, has = pcall(function() return ctx.package:exists('clockfont_' .. f[1] .. '.txt') end)
+  if ok and has then CLOCK_STYLES[#CLOCK_STYLES + 1] = { 'f:' .. f[1], f[2] } end
+end
+CLK.EFFECTS = { { 'solid', 'Solid' }, { 'outline', 'Outline' }, { 'shadow', 'Outline with shadow' },
+  { 'pop', 'Pop art (shadow, halftone dots)' } }
+CLK.POS = { { 'center', 'Top centre' }, { 'left', 'Top left' }, { 'right', 'Top right' } }
+CLK.DATE_POS = { { 'below', 'Below the time' }, { 'side', 'Beside the time' } }
+CLK.DATE_FONTS = { { 'clock', 'The clock\'s font' }, { 'system', 'The reader\'s font' } }
+CLK.WVIEW = { { 'text', 'Text: now, high and low' }, { 'graph', 'Meteogram: hour by hour' } }
+CLK.WHOURS = { { 24, 'Next 24 hours' }, { 36, 'Next 36 hours' }, { 48, 'Next 48 hours' } }
+CLK.WPOS = { { 'above', 'Above the news' }, { 'bottom', 'At the bottom' } }
 local CLOCK_SIZES = { { 'S', 'Small' }, { 'M', 'Medium' }, { 'L', 'Large' } }
 local DATE_SIZES = { { 'small', 'Small' }, { 'medium', 'Medium' }, { 'large', 'Large' } }
 local function opt_label(list, v) for _, o in ipairs(list) do if o[1] == v then return o[2] end end; return tostring(v) end
@@ -2243,7 +2371,7 @@ local function lock_changed() save_cfg(); snippets_for_lock(); refresh() end
 -- the weather place: typed, looked up with Open-Meteo's geocoding, chosen from the matches
 local function ask_location()
   pcall(function()
-    ctx.input:text({ title = 'City for the weather', text = cfg.weather.name or '' }, function(c, t)
+    PIC.ask_text({ title = 'City for the weather', text = cfg.weather.name or '' }, function(c, t)
       if not t or not t:match('%S') then return end
       toast('Looking up ' .. one_line(clean(t), 30) .. '\226\128\166')
       net_get('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' .. urlenc(one_line(t)), function(res)
@@ -2370,7 +2498,7 @@ local function settings_rows()
     table.sort(cfg.times)
     rows[#rows + 1] = { label = '+ Add a time', sub = 'e.g. 3:00 or 21:15', on = function()
       pcall(function()
-        ctx.input:text({ title = 'Refresh every day at (HH:MM)', text = '' }, function(c, t)
+        PIC.ask_text({ title = 'Refresh every day at (HH:MM)', text = '' }, function(c, t)
           if not t or not t:match('%S') then return end
           local m = PIC.parse_time(t)
           if not m then toast('Not a time: use HH:MM, e.g. 21:15'); return end
@@ -2378,7 +2506,7 @@ local function settings_rows()
           cfg.times[#cfg.times + 1] = m
           table.sort(cfg.times)
           save_cfg(); schedule_refresh(); refresh()
-        end)
+        end, 3)
       end)
     end }
     for k, m in ipairs(cfg.times) do
@@ -2427,9 +2555,23 @@ local function settings_rows()
       { label = 'Clock style', value = opt_label(CLOCK_STYLES, cfg.clock.style), on = function()
           pick('Clock style', CLOCK_STYLES, cfg.clock.style, function(v) cfg.clock.style = v; lock_changed() end)
         end },
+      cfg.clock.style:sub(1, 2) == 'f:' and { label = 'Font effect', value = opt_label(CLK.EFFECTS, cfg.clock.effect), on = function()
+          pick('Font effect', CLK.EFFECTS, cfg.clock.effect, function(v) cfg.clock.effect = v; lock_changed() end)
+        end } or false,
       { label = 'Clock size', value = opt_label(CLOCK_SIZES, cfg.clock.size), on = function()
           pick('Clock size', CLOCK_SIZES, cfg.clock.size, function(v) cfg.clock.size = v; lock_changed() end)
         end },
+      { label = 'Clock position', value = opt_label(CLK.POS, cfg.clock.pos), on = function()
+          pick('Clock position', CLK.POS, cfg.clock.pos, function(v) cfg.clock.pos = v; lock_changed() end)
+        end },
+      { label = 'Date position', value = opt_label(CLK.DATE_POS, cfg.clock.date_pos),
+        sub = cfg.clock.date_pos == 'side' and cfg.clock.pos == 'center' and 'beside: needs the clock on the left or right' or nil,
+        on = function()
+          pick('Date position', CLK.DATE_POS, cfg.clock.date_pos, function(v) cfg.clock.date_pos = v; lock_changed() end)
+        end },
+      cfg.clock.style:sub(1, 2) == 'f:' and { label = 'Date font', value = opt_label(CLK.DATE_FONTS, cfg.clock.date_font), on = function()
+          pick('Date font', CLK.DATE_FONTS, cfg.clock.date_font, function(v) cfg.clock.date_font = v; lock_changed() end)
+        end } or false,
       { label = 'Date size', value = opt_label(DATE_SIZES, cfg.clock.date_size), on = function()
           pick('Date size', DATE_SIZES, cfg.clock.date_size, function(v) cfg.clock.date_size = v; lock_changed() end)
         end },
@@ -2450,6 +2592,19 @@ local function settings_rows()
       { label = 'Units', value = cfg.weather.unit == 'F' and '\194\176F, mph' or '\194\176C, km/h', on = function()
           cfg.weather.unit = cfg.weather.unit == 'F' and 'C' or 'F'; lock_changed(); fetch_weather(refresh)
         end },
+      { label = 'Show as', value = cfg.weather.view == 'graph' and 'Meteogram' or 'Text', on = function()
+          pick('Show the weather as', CLK.WVIEW, cfg.weather.view, function(v)
+            cfg.weather.view = v; lock_changed()
+            local wj = jload('weather.json')
+            if v == 'graph' and cfg.weather.on and not (wj and tonumber(wj.hs)) then fetch_weather(refresh) end
+          end)
+        end },
+      cfg.weather.view == 'graph' and { label = 'Meteogram hours', value = cfg.weather.hours .. ' h', on = function()
+          pick('Meteogram', CLK.WHOURS, cfg.weather.hours, function(v) cfg.weather.hours = v; lock_changed() end)
+        end } or false,
+      cfg.weather.view == 'graph' and { label = 'Meteogram position', value = opt_label(CLK.WPOS, cfg.weather.gpos), on = function()
+          pick('Meteogram position', CLK.WPOS, cfg.weather.gpos, function(v) cfg.weather.gpos = v; lock_changed() end)
+        end } or false,
       { section = 'Snippets from' },
     }
     for _, c in ipairs(CATS) do
@@ -2457,7 +2612,9 @@ local function settings_rows()
         cfg.lock_cats[c] = not cfg.lock_cats[c]; save_cfg(); snippets_for_lock(); refresh()
       end }
     end
-    return 'Screensaver', rows, function() goto_mode('settings') end
+    local kept = {}                              -- rows shown only with an outline font are false otherwise
+    for _, r in ipairs(rows) do if r then kept[#kept + 1] = r end end
+    return 'Screensaver', kept, function() goto_mode('settings') end
   elseif mode == 'storage' then
     local ok, u = pcall(function() return ctx.storage:usage() end)
     local used = (ok and type(u) == 'table') and string.format('%.1f MB in %d files', (u.bytes or 0) / 1048576, u.files or 0) or '?'
@@ -2666,6 +2823,9 @@ local function draw_menu(g)
     { refreshing and 'Refreshing\226\128\166' or 'Refresh now', function() menu_open = false; refresh_all(); refresh() end },
     { 'Mark shown as read', function() menu_open = false; mark_all_read(); refresh() end },
   }
+  if PIC.weather_set() then
+    table.insert(entries, 3, { 'Refresh weather', function() menu_open = false; PIC.refresh_weather(); refresh() end })
+  end
   if PIC.can_rotate() then
     entries[#entries + 1] = { cfg.screen == 'landscape' and 'Portrait view' or 'Landscape view',
       function() menu_open = false; PIC.toggle_screen() end }
@@ -2782,6 +2942,7 @@ function on_load(c)
       pcall(function() ctx:after(400, refresh_all) end)
     else
       schedule_refresh()
+      if PIC.weather_due() then pcall(function() ctx:after(400, function() fetch_weather(refresh) end) end) end
     end
     PIC.watch_charger()
   end)
@@ -2790,7 +2951,11 @@ end
 
 function on_resume(c)
   pcall(function()
-    if cfg and stale() then refresh_all() else schedule_refresh() end
+    if cfg and stale() then refresh_all()
+    else
+      schedule_refresh()
+      if cfg and PIC.weather_due() then fetch_weather(refresh) end
+    end
     PIC.watch_charger()
   end)
   refresh()
@@ -2813,16 +2978,18 @@ function on_draw(c, g)
     release_except(keep)
     if mode ~= 'main' and mode ~= 'article' then scrub = false end
     if not cfg then error(last_err or 'not loaded') end
-    if mode == 'main' then draw_main(g)
+    if PIC.tin then PIC.draw_tin(g)
+    elseif mode == 'main' then draw_main(g)
     elseif mode == 'article' and art then draw_article(g)
     elseif mode == 'keytest' then PIC.draw_keytest(g)
     else
       local title, rows, back, footer, plus = settings_rows()
       if title then draw_rows(g, title, rows, back, footer, plus) else mode = 'main'; draw_main(g) end
     end
-    if menu_open and mode == 'main' then draw_menu(g) end
-    if modal then draw_modal(g); if PIC.btn then PIC.btn_bar_modal(g) end end
-    if qr then draw_qr(g) end
+    if PIC.tin then -- the form covers everything
+    elseif menu_open and mode == 'main' then draw_menu(g) end
+    if modal and not PIC.tin then draw_modal(g); if PIC.btn then PIC.btn_bar_modal(g) end end
+    if qr and not PIC.tin then draw_qr(g) end
     if last_err then g:text(10, NAV_Y - 22, 'err: ' .. clean(tostring(last_err)):sub(1, 60), { font = FS }) end
   end)
   PIC.front = false
@@ -2993,6 +3160,7 @@ function PIC.menu_main()
     { label = refreshing and 'Refreshing\226\128\166' or 'Refresh now', on = act(refresh_all) },
     { label = 'Filter' .. (filter_active(st.flt) and ' (on)' or ''), on = act(function() goto_mode('filter') end) },
   }
+  if PIC.weather_set() then table.insert(rows, 2, { label = 'Refresh weather', on = act(PIC.refresh_weather) }) end
   if it then
     rows[#rows + 1] = { label = flags.fav[it.id] and 'Unfavourite the selected card' or 'Favourite the selected card',
       on = act(function() toggle_fav(it) end) }
@@ -3065,6 +3233,190 @@ function PIC.btn_key(k)
   return true
 end
 
+------------------------------------------------------------------ text entry with four buttons
+-- The X4 Classic has no touchscreen for the firmware's keyboard, so in buttons mode a text is
+-- entered on a character wheel: Left / Right step through the characters, a long press on them
+-- switches the set (abc, ABC, 123, symbols, accents), OK adds the character, Back deletes the
+-- last one; a long OK finishes, a long Back cancels. PIC.ask_text is a drop-in for
+-- ctx.input:text (same options and callback; nothing is called on a cancel).
+PIC.TIN_SETS = {
+  { name = 'abc', chars = ' abcdefghijklmnopqrstuvwxyz' },
+  { name = 'ABC', chars = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ' },
+  { name = '123', chars = ' 0123456789.,:-+/' },
+  { name = '#+=', chars = ' ./:-_?=&%#@~+!\'"()*,;$[]<>' },
+  { name = '\195\160\195\169\195\188', chars = ' \195\161\195\160\195\162\195\164\195\163\195\165\195\167\195\169\195\168\195\170\195\171\195\173\195\172\195\174\195\175\195\177\195\179\195\178\195\180\195\182\195\181\197\145\195\184\195\186\195\185\195\187\195\188\197\177\195\159\195\189' },
+}
+function PIC.tin_init()
+  for _, s in ipairs(PIC.TIN_SETS) do
+    s.list = {}
+    for ch in s.chars:gmatch(utf8.charpattern) do s.list[#s.list + 1] = ch end
+  end
+end
+PIC.tin_init()
+PIC.TIN_LONG_MS = 600
+PIC.TIN_MAX = 300
+
+-- set: the character set shown first (index in PIC.TIN_SETS)
+function PIC.ask_text(opts, cb, set)
+  if not PIC.btn then return ctx.input:text(opts, cb) end
+  PIC.tin = { title = tostring(opts and opts.title or 'Text'), text = clean(opts and opts.text or ''), cb = cb,
+    set = PIC.TIN_SETS[set or 0] and set or 1, idx = { 2, 2, 2, 2, 2 } }
+  refresh()
+  return true
+end
+
+function PIC.tin_close(done)
+  local t = PIC.tin
+  if not t then return end
+  pcall(function() if t.timer then t.timer:cancel() end end)
+  PIC.tin = nil
+  refresh()
+  if done and t.cb then
+    local ok, e = pcall(t.cb, nil, t.text)
+    if not ok then last_err = e end
+  end
+end
+
+-- one press, after it is known to be short or long
+function PIC.tin_act(k, long)
+  local t = PIC.tin
+  if not t then return end
+  local set = PIC.TIN_SETS[t.set]
+  if k == 'left' or k == 'right' or k == 'up' or k == 'down' then
+    local d = (k == 'right' or k == 'down') and 1 or -1
+    if long then t.set = (t.set - 1 + d) % #PIC.TIN_SETS + 1
+    else t.idx[t.set] = (t.idx[t.set] - 1 + d) % #set.list + 1 end
+  elseif k == 'ok' then
+    if long then PIC.tin_close(true); return end
+    if utf8.len(t.text) < PIC.TIN_MAX then t.text = t.text .. set.list[t.idx[t.set]] end
+  elseif k == 'back' then
+    if long then PIC.tin_close(false); return end
+    t.text = t.text:gsub(utf8.charpattern .. '$', '')
+  end
+  refresh()
+end
+
+-- a key event while the form is open: down arms a timer, up before it fires is a short press;
+-- the timer firing (or a repeat after the threshold) is a long one. Events without a phase are short.
+function PIC.tin_key(ev)
+  local t = PIC.tin
+  local k, ph = ev.key, ev.phase
+  if k ~= 'left' and k ~= 'right' and k ~= 'up' and k ~= 'down' and k ~= 'ok' and k ~= 'back' then return false end
+  local tm = tonumber(ev.time_ms) or 0
+  if ph == nil or ph == '' or ph == 'press' then PIC.tin_act(k, false); return true end
+  if ph == 'down' then
+    if t.down and t.down.key == k then return true end      -- the same press sent again
+    pcall(function() if t.timer then t.timer:cancel() end end)
+    local d = { key = k, t = tm }
+    t.down = d
+    local ok, h = pcall(function()
+      return ctx:after(PIC.TIN_LONG_MS, function()
+        if PIC.tin == t and t.down == d and not d.long then d.long = true; PIC.tin_act(k, true) end
+      end)
+    end)
+    t.timer = ok and h or nil
+  elseif ph == 'repeat' or ph == 'hold' then
+    local d = t.down
+    if d and d.key == k and not d.long and tm - d.t >= PIC.TIN_LONG_MS then d.long = true; PIC.tin_act(k, true) end
+  elseif ph == 'up' or ph == 'release' then
+    local d = t.down
+    if d and d.key == k then
+      t.down = nil
+      pcall(function() if t.timer then t.timer:cancel() end end)
+      t.timer = nil
+      if not d.long then PIC.tin_act(k, false) end
+    end
+  end
+  return true
+end
+
+-- width of one character in a font (cached)
+PIC.cw = setmetatable({}, { __mode = 'k' })
+function PIC.char_w(f, ch)
+  local c = PIC.cw[f]
+  if not c then c = {}; PIC.cw[f] = c end
+  if not c[ch] then c[ch] = mw(f, ch) end
+  return c[ch]
+end
+
+-- the visible-space mark: a bracket open at the top
+function PIC.space_mark(g, cx, cy, s)
+  g:polyline({ cx - s, cy - s // 2, cx - s, cy + s // 2, cx + s, cy + s // 2, cx + s, cy - s // 2 }, { line_width = 2 })
+end
+
+function PIC.draw_tin(g)
+  local t = PIC.tin
+  -- the title across the whole header: the large font if it fits, else the medium one
+  if mw(FL, t.title, true) <= W - 32 then g:text(16, 18, t.title, { font = FL, bold = true })
+  else g:text(16, 24, ellipsize(FM, t.title, W - 32, true), { font = FM, bold = true }) end
+  g:line(0, TOP_H, W, TOP_H, { line_width = 2 })
+  -- the text, broken by characters (spaces kept), the cursor after the last one
+  local fx, fy, fw = 16, CY + 8, W - 32
+  local inner = fw - 24
+  local lines, cur, cw = {}, {}, 0
+  for ch in t.text:gmatch(utf8.charpattern) do
+    local w = PIC.char_w(FM, ch)
+    if cw + w > inner and #cur > 0 then lines[#lines + 1] = table.concat(cur); cur, cw = {}, 0 end
+    cur[#cur + 1] = ch; cw = cw + w
+  end
+  if cw + 4 > inner then lines[#lines + 1] = table.concat(cur); cur, cw = {}, 0 end
+  lines[#lines + 1] = table.concat(cur)
+  local LH, NL = 30, 5
+  local first = math.max(1, #lines - NL + 1)
+  local fh = NL * LH + 20
+  g:rect(fx, fy, fw, fh, { line_width = 2 })
+  local y = fy + 10
+  for k = first, #lines do
+    if lines[k] ~= '' then g:text(fx + 12, y, lines[k], { font = FM }) end
+    y = y + LH
+  end
+  g:rect(fx + 12 + cw + 1, y - LH, 3, 26, { fill = true })
+  g:text(fx + fw, fy + fh + 4, utf8.len(t.text) .. ' / ' .. PIC.TIN_MAX, { font = FS, align = 'right' })
+  -- the sets, the current one framed
+  local sy = fy + fh + 34
+  local sw = math.min(88, (W - 32) // #PIC.TIN_SETS)
+  local sx = (W - sw * #PIC.TIN_SETS) // 2
+  for k, s in ipairs(PIC.TIN_SETS) do
+    local x = sx + (k - 1) * sw
+    if k == t.set then
+      g:rect(x + 2, sy, sw - 4, 34, { fill = true })
+      g:text(x + sw // 2, sy + 5, s.name, { font = FM, bold = true, align = 'center', color = 0 })
+    else
+      g:text(x + sw // 2, sy + 5, s.name, { font = FM, align = 'center' })
+    end
+  end
+  -- the wheel: the chosen character framed in the middle, its neighbours either side
+  local set = PIC.TIN_SETS[t.set]
+  local n = #set.list
+  local wy, cx = sy + 70, W // 2
+  local step = 54
+  local side = math.min((W // 2 - 40) // step, (n - 1) // 2)
+  for d = -side, side do
+    local ch = set.list[(t.idx[t.set] - 1 + d) % n + 1]
+    local x = cx + d * step
+    if d == 0 then
+      g:rect(x - 32, wy - 8, 64, 76, { line_width = 3 })
+      if ch == ' ' then PIC.space_mark(g, x, wy + 34, 14)
+      else g:text(x, wy + 12, ch, { font = FL, bold = true, align = 'center' }) end
+    else
+      if ch == ' ' then PIC.space_mark(g, x, wy + 34, 9)
+      else g:text(x, wy + 20, ch, { font = FM, align = 'center' }) end
+    end
+  end
+  -- how it works
+  local hy = wy + 100
+  local help = { 'Left / Right: previous / next character', 'Hold Left / Right: abc, ABC, 123, symbols, accents',
+    'OK: add the character    Hold OK: done', 'Back: delete    Hold Back: cancel' }
+  for _, l in ipairs(help) do
+    if hy + 22 > NAV_Y - 4 then break end
+    g:text(W // 2, hy, ellipsize(FS, l, W - 24), { font = FS, align = 'center' }); hy = hy + 24
+  end
+  PIC.btn_bar(g, { { 'left', 'Previous', function() PIC.tin_act('left', false) end },
+    { 'right', 'Next', function() PIC.tin_act('right', false) end },
+    { 'ok', 'Add', function() PIC.tin_act('ok', false) end },
+    { 'back', 'Delete', function() PIC.tin_act('back', false) end } })
+end
+
 -- Settings -> Controls -> Button test: every input event as it arrives, for bug reports from
 -- readers we have not seen. Back twice in a row leaves (a tap on Back too).
 PIC.klog = {}
@@ -3107,6 +3459,17 @@ function on_input(c, ev)
   if type(ev) ~= 'table' then return false end
   local ok, handled = pcall(function()
     if mode == 'keytest' then PIC.key_log(ev); return true end
+    if PIC.tin then
+      if ev.type == 'key' then return PIC.tin_key(ev) end
+      if ev.type == 'pointer' and ev.phase == 'up' and (ev.gesture or 'tap') == 'tap' then
+        local x, y = ev.x or 0, ev.y or 0
+        for k = #hits, 1, -1 do
+          local h = hits[k]
+          if x >= h[1] and x < h[1] + h[3] and y >= h[2] and y < h[2] + h[4] then h[5](); break end
+        end
+      end
+      return true
+    end
     if PIC.btn and ev.type == 'key' then
       if not key_ok(ev) then return true end
       return PIC.btn_key(ev.key)

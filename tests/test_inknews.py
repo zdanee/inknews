@@ -327,6 +327,42 @@ def test_weather_on_lockscreen(tmp_path):
     assert emu.errors == []
 
 
+def test_meteogram_on_lockscreen(tmp_path):
+    files = tmp_path / "state" / "files"
+    files.mkdir(parents=True)
+    (files / "settings.json").write_text('{"weather": {"on": true, "name": "Budapest", "lat": 47.5, "lon": 19.04,'
+                                         ' "unit": "C", "view": "graph", "hours": 48, "gpos": "bottom"}}')
+    emu = make(tmp_path)
+    emu.lock()
+    emu.wait("2s")
+    assert emu.has_text("Budapest")
+    assert emu.has_text("rain 4.8 mm, snow 2.3 cm")    # the totals of the next 48 hours (fixture)
+    assert emu.has_text("Mon") and emu.has_text("Tue")  # midnights
+    assert emu.has_text("15:56")                        # a sunset (UTC+1)
+    assert not emu.has_text("Light rain")               # the text forecast is replaced
+    assert emu.errors == []
+
+
+def test_weather_saved_when_storage_full(tmp_path, monkeypatch):
+    """The reader allows 512 files; a cache that filled them kept weather.json from being made, so
+    the meteogram stayed 'not loaded yet'. Cached files now make room (PIC.make_room)."""
+    monkeypatch.setattr(Emu, "storage_quota", (128 * 1024 * 1024, 120))
+    files = tmp_path / "state" / "files"
+    files.mkdir(parents=True)
+    (files / "settings.json").write_text('{"weather": {"on": true, "name": "Budapest", "lat": 47.5, "lon": 19.04,'
+                                         ' "unit": "C", "view": "graph", "hours": 48, "gpos": "bottom"}}')
+    for k in range(119):                 # old cached pictures nobody refers to: the quota is full
+        (files / f"i-{k:08x}.jpg").write_bytes(b"\xff\xd8\xff")
+    emu = Emu(str(APP), state_dir=tmp_path / "state", start_time="2026-11-29T09:00:00", fixtures_dir=str(FIXTURES))
+    emu.wait("60s")
+    assert (files / "weather.json").exists()
+    assert len(list(files.iterdir())) <= 120
+    emu.lock()
+    emu.wait("2s")
+    assert emu.has_text("rain 4.8 mm, snow 2.3 cm")    # the meteogram is drawn
+    assert emu.errors == []
+
+
 def test_settings_and_lockscreen(tmp_path):
     emu = make(tmp_path)
     emu.tap(446, 28)
@@ -344,3 +380,49 @@ def test_settings_and_lockscreen(tmp_path):
     emu.wait("2s")
     assert emu.has_text("Sunday, 29 November 2026")
     assert emu.errors == []
+
+
+def hold_key(emu, key, ms=800):
+    """A long press as the harness sends it: key down, time passes, key up (emu.key sends both at once)."""
+    emu.lua_exec(f'on_input(ctx, {{type = "key", key = "{key}", phase = "down", time_ms = 0}})')
+    emu.advance(ms)
+    emu.lua_exec(f'on_input(ctx, {{type = "key", key = "{key}", phase = "up", time_ms = {ms}}})')
+    emu.advance(50)
+
+
+def presses(emu, key, n):
+    for _ in range(n):
+        emu.key(key)
+
+
+def test_buttons_mode_text_entry(tmp_path):
+    emu = make_classic(tmp_path)
+    emu.key("back")
+    emu.key("left")
+    emu.key("left")
+    emu.key("ok")                                              # Settings
+    emu.tap_text("Refresh")
+    if not emu.has_text("+ Add a time"):
+        emu.key("down")
+    emu.tap_text("+ Add a time")
+    # the form, on the 123 set (" 0123456789.,:-+/"), the wheel on "0"
+    assert emu.has_text("Refresh every day at (HH:MM)")
+    assert emu.has_text("0 / 300")
+    presses(emu, "right", 2); emu.key("ok")                    # 2
+    emu.key("left"); emu.key("ok")                             # 1
+    presses(emu, "right", 11); emu.key("ok")                   # :
+    presses(emu, "left", 11); emu.key("ok")                    # 1
+    presses(emu, "right", 4); emu.key("ok"); emu.key("ok")     # 5 5
+    emu.key("back")                                            # delete one
+    assert emu.has_text("21:15") and emu.has_text("5 / 300")
+    hold_key(emu, "right")                                     # set: #+=
+    hold_key(emu, "left")                                      # back to 123
+    assert emu.has_text("21:15") and emu.has_text("5 / 300")
+    hold_key(emu, "ok")                                        # done
+    assert emu.has_text("21:15") and emu.has_text("+ Add a time")
+    # again, cancelled with a long Back: nothing added
+    emu.tap_text("+ Add a time")
+    presses(emu, "right", 2); emu.key("ok")
+    hold_key(emu, "back")
+    assert emu.has_text("+ Add a time") and not emu.has_text("Refresh every day at (HH:MM)")
+    assert not emu.has_text("21:15 ") and emu.errors == []

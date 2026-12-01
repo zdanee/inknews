@@ -8,7 +8,7 @@ with a clock, the weather and news snippets.
 <p>
   <img src="docs/portrait-news.png" width="200" alt="The news list">
   <img src="docs/portrait-comic.png" width="200" alt="A comic card">
-  <img src="docs/portrait-lockscreen.png" width="200" alt="The lock screen">
+  <img src="docs/portrait-lock-meteogram.png" width="200" alt="The lock screen with a meteogram">
   <img src="docs/portrait-catalog.png" width="200" alt="The feed catalog">
 </p>
 
@@ -26,7 +26,15 @@ are the sample data of the tests; the comic is [xkcd](https://xkcd.com) by Randa
 | <img src="docs/portrait-comic.png" width="220"><br>A comic: the picture only | <img src="docs/portrait-comic-zoom.png" width="220"><br>Zoom: fit to width, scrolling | <img src="docs/portrait-filter.png" width="220"><br>Filter |
 | <img src="docs/portrait-add-feed.png" width="220"><br>Sources: **+** adds a feed | <img src="docs/portrait-catalog.png" width="220"><br>The feed catalog | <img src="docs/portrait-catalog-comics.png" width="220"><br>A catalog section |
 | <img src="docs/portrait-settings.png" width="220"><br>Settings | <img src="docs/portrait-refresh.png" width="220"><br>Refresh: battery, charger, set times | <img src="docs/portrait-screensaver.png" width="220"><br>Lock screen settings |
-| <img src="docs/portrait-lockscreen.png" width="220"><br>The lock screen | | |
+
+### Lock screen
+
+A few of the combinations: clock font, effect and position, the date beside or below the time,
+and the weather as a meteogram (at the bottom or above the news) or as text.
+
+| | | |
+|:-:|:-:|:-:|
+| <img src="docs/portrait-lock-meteogram.png" width="220"><br>Meteogram at the bottom (48 h): rain bars, dotted snow, shaded nights, sunrise / sunset | <img src="docs/portrait-lock-meteogram-above.png" width="220"><br>Meteogram above the news (24 h), clock with shadow | <img src="docs/portrait-lock-text.png" width="220"><br>Weather as text, outline clock |
 
 ### Landscape
 
@@ -72,8 +80,17 @@ Without a touchscreen the bottom bar becomes a legend of the four buttons.
   it in bug reports from readers we have not tested on.
 - **Refreshing**: an interval on battery and another on a charger, set times of day (e.g. 3:00 and
   21:15), and retries when a refresh was missed because there was no network.
-- **Lock screen**: a clock (several styles), the date, the weather (Open-Meteo, any city) and a news
-  snippet that changes every few minutes.
+- **Lock screen**: a large clock, the date, the weather and a news snippet that changes every few
+  minutes. The clock comes in six built-in segment and pen-stroke styles or 15 fonts (solid,
+  outline, shadow or pop-art), three sizes and three positions; the date goes below or beside
+  it. The weather (Open-Meteo, any city, °C or °F) is either a line of text (now, high, low, wind)
+  or a **meteogram**: temperature hour by hour for the next 24, 36 or 48 hours over rain and snow
+  bars, with nights shaded and sunrise / sunset times, above the news or at the bottom. With the
+  meteogram the clock takes less room and the news snippet gets more. The lock screen fetches the
+  weather itself every half hour.
+- **Refresh weather** in the menu updates only the forecast, without refreshing every feed.
+- **Storage**: the reader allows an app 512 files; the picture and article cache stays below that,
+  oldest first (favourites and pins are kept), so settings and the weather can always be saved.
 - **Fonts**: the reader's built-in font, or a `.ttf` from the card for languages it lacks glyphs for.
 
 ## Install on the reader
@@ -121,10 +138,12 @@ emulator of the reader, against saved network answers in `tests/fixtures/` (offl
 
 ```
 inknews/            the app: manifest.json, index.lua, lockscreen.lua, icon.png
-inknews/data/       catalog.tsv: section, group, title, address, category (tab separated)
+inknews/data/       catalog.tsv: section, group, title, address, category (tab separated);
+                    clockfont_*.txt: the lock screen clock fonts as outlines (+ their licenses)
 docs/               the screenshots
 tests/              emulator tests and their recorded network answers
 tools/make_icon.py  draws the icon
+tools/make_clockfonts.py  makes the clock fonts from Google Fonts (SIL OFL 1.1)
 build.py            set up, test, pack, install
 ```
 
@@ -147,4 +166,6 @@ News, pictures and comics belong to their publishers; Ink News only shows what t
 
 ## License
 
-[MIT](LICENSE). The packer that `build.py` downloads is MIT licensed by its authors.
+[MIT](LICENSE). The packer that `build.py` downloads is MIT licensed by its authors. The clock
+fonts in `inknews/data/clockfont_*.txt` are outlines of fonts under the SIL Open Font License 1.1;
+see `inknews/data/clockfonts_licenses.txt`.

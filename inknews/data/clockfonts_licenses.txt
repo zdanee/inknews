@@ -1,0 +1,62 @@
+The lock screen clock fonts (data/clockfont_*.txt) are outlines taken from these fonts,
+by tools/make_clockfonts.py. Each is licensed under the SIL Open Font License 1.1.
+
+Serif: Playfair Display -- ofl/playfairdisplay/PlayfairDisplay[wght].ttf
+  Copyright 2017 The Playfair Display Project Authors (https://github.com/clauseggers/Playfair-Display), with Reserved Font Name "Playfair Display"
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Serif, heavy: Abril Fatface -- ofl/abrilfatface/AbrilFatface-Regular.ttf
+  Copyright (c) 2011, TypeTogether (www.type-together.com),
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Roman capitals: Cinzel -- ofl/cinzel/Cinzel[wght].ttf
+  Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Sans: Montserrat -- ofl/montserrat/Montserrat[wght].ttf
+  Copyright 2024 The Montserrat.Git Project Authors (https://github.com/JulietaUla/Montserrat.git)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Sans, condensed: Bebas Neue -- ofl/bebasneue/BebasNeue-Regular.ttf
+  Copyright © 2010 by Dharma Type.
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Sans, geometric: Josefin Sans -- ofl/josefinsans/JosefinSans[wght].ttf
+  Copyright 2010 The Josefin Sans Project Authors (https://github.com/ThomasJockin/JosefinSansFont-master), with Reserved Font Name "Josefin Sans".
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Comic: Bangers -- ofl/bangers/Bangers-Regular.ttf
+  Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Comic, handwritten: Comic Neue -- ofl/comicneue/ComicNeue-Bold.ttf
+  Copyright 2014 The Comic Neue Project Authors (https://github.com/crozynski/comicneue)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Pop art: Shrikhand -- ofl/shrikhand/Shrikhand-Regular.ttf
+  Copyright (c) 2015 Jonny Pinhorn (jonpinhorn.typedesign@gmail.com)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Pop art, sign: Bungee -- ofl/bungee/Bungee-Regular.ttf
+  Copyright 2023 The Bungee Project Authors (https://github.com/djrrb/Bungee)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Retro neon: Monoton -- ofl/monoton/Monoton-Regular.ttf
+  Copyright (c) 2011 by vernon adams (vern@newtypography.co.uk),
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Script: Lobster -- ofl/lobster/Lobster-Regular.ttf
+  Copyright 2010 The Lobster Project Authors (https://github.com/impallari/The-Lobster-Font), with Reserved Font Name "Lobster".
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Script, surf: Pacifico -- ofl/pacifico/Pacifico-Regular.ttf
+  Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Blackletter: UnifrakturMaguntia -- ofl/unifrakturmaguntia/UnifrakturMaguntia-Book.ttf
+  Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia.
+  SIL Open Font License 1.1: https://openfontlicense.org
+
+Sci-fi: Orbitron -- ofl/orbitron/Orbitron[wght].ttf
+  Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
+  SIL Open Font License 1.1: https://openfontlicense.org

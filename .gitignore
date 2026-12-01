@@ -4,6 +4,7 @@ dist/
 .packer/
 __pycache__/
 .pytest_cache/
+tools/.fontcache/
 
 # never commit keys or emulator state
 secrets.json
